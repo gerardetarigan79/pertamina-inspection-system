@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
+import { requirePermission } from "../../lib/auth";
 import { getSql } from "../../lib/db";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const authorization = await requirePermission(request, "import_data");
+  if (!authorization.authorized) return authorization.response;
   try {
     const sql = getSql();
     const records = await sql`
@@ -16,6 +19,6 @@ export async function GET() {
     return NextResponse.json({ success: true, records });
   } catch (error) {
     console.error("Failed to retrieve import history:", error);
-    return NextResponse.json({ success: false, message: "Failed to retrieve import history. Apply migrations 004 and 005 and check the Neon connection." }, { status: 500 });
+    return NextResponse.json({ success: false, message: "Failed to retrieve import history. Apply migrations 005 and 006 and check the Neon connection." }, { status: 500 });
   }
 }

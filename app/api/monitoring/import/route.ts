@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requirePermission } from "../../../lib/auth";
 import { getSql } from "../../../lib/db";
 import { validateMonitoringCsv } from "../../../lib/monitoring-import";
 import { todayInJakarta } from "../../../lib/dates";
@@ -12,6 +13,8 @@ type ImportRecord = {
 };
 
 export async function POST(request: NextRequest) {
+  const authorization = await requirePermission(request, "import_data");
+  if (!authorization.authorized) return authorization.response;
   try {
     const body: unknown = await request.json();
     if (!body || typeof body !== "object" || Array.isArray(body)) {
@@ -43,7 +46,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, message: "Import row counts are invalid." }, { status: 400 });
     }
     const fileName = typeof payload.fileName === "string" ? payload.fileName.slice(0, 255) : "Corrosion monitoring CSV";
-    const uploadedBy = typeof payload.uploadedBy === "string" ? payload.uploadedBy.trim().slice(0, 120) || "Unknown" : "Unknown";
+    const uploadedBy = authorization.user.name.slice(0, 120) || authorization.user.email;
     const errors = validationErrors.filter(item => item && typeof item === "object" && typeof item.message === "string")
       .map(item => ({ row: Number(item.row) || 0, message: String(item.message).slice(0, 500) }));
     let imported = 0;
@@ -97,11 +100,11 @@ export async function POST(request: NextRequest) {
       historyId = history[0]?.id ?? null;
     } catch (cause) {
       console.error("Monitoring rows saved, but import history could not be written:", cause);
-      historyWarning = "Monitoring rows were processed, but audit history was not saved. Apply migration 005.";
+      historyWarning = "Monitoring rows were processed, but audit history was not saved. Apply migrations 005 and 006.";
     }
     return NextResponse.json({ success: true, imported, failed, duplicates, errors, historyId, historyWarning }, { status: 201 });
   } catch (error) {
     console.error("Failed to import corrosion monitoring CSV:", error);
-    return NextResponse.json({ success: false, message: "Failed to import monitoring rows. Check database migration 005 and the Neon connection." }, { status: 500 });
+    return NextResponse.json({ success: false, message: "Failed to import monitoring rows. Check database migrations 005 and 006 and the Neon connection." }, { status: 500 });
   }
 }

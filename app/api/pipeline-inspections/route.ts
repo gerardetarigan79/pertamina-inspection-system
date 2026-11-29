@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requirePermission } from "../../lib/auth";
 import { getSql } from "../../lib/db";
 import { validateInspectionCsv } from "../../lib/inspection-import";
 import { todayInJakarta } from "../../lib/dates";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const authorization = await requirePermission(request, "read_workspace");
+  if (!authorization.authorized) return authorization.response;
   try {
     const sql = getSql();
     const rows = await sql`
@@ -25,6 +28,8 @@ export async function GET() {
   }
 }
 export async function POST(request: NextRequest) {
+  const authorization = await requirePermission(request, "import_data");
+  if (!authorization.authorized) return authorization.response;
   try {
     const body: unknown = await request.json();
     if (!body || typeof body !== "object" || Array.isArray(body)) {
@@ -36,9 +41,7 @@ export async function POST(request: NextRequest) {
     let records: unknown[] = Array.isArray(payload.records) ? payload.records : [];
     if (records.length > 5000) return NextResponse.json({ success: false, message: "A single import is limited to 5,000 rows." }, { status: 413 });
     const fileName = typeof payload.fileName === "string" ? payload.fileName.slice(0, 255) : "Manual/API import";
-    const uploadedBy = typeof payload.uploadedBy === "string"
-      ? payload.uploadedBy.trim().slice(0, 120) || "Unknown"
-      : "Unknown";
+    const uploadedBy = authorization.user.name.slice(0, 120) || authorization.user.email;
     const sql = getSql();
     let rowCount = Number.isInteger(payload.rowCount) ? Number(payload.rowCount) : records.length;
     let preflight = Array.isArray(payload.validationErrors) ? payload.validationErrors as { row?: unknown; message?: unknown }[] : [];
@@ -96,7 +99,7 @@ export async function POST(request: NextRequest) {
       history = saved[0] as { id: string; createdAt: string };
     } catch (error) {
       console.error("Inspection rows saved, but import history could not be written:", error);
-      historyWarning = "Inspection rows were processed, but audit history was not saved. Apply database migrations 004 and 005.";
+      historyWarning = "Inspection rows were processed, but audit history was not saved. Apply database migrations 005 and 006.";
     }
     return NextResponse.json({ success: true, imported, failed, duplicates, errors, history, historyWarning }, { status: 201 });
   } catch (error) {

@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { hasPermission } from "./lib/permissions";
 import {
   Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, Bell, CalendarDays, CheckCircle2, ChevronDown, ChevronRight,
   CircleHelp, Command, Database, FileSpreadsheet, Filter, Gauge, Layers3,
-  LayoutDashboard, Menu, MoreHorizontal, Search, Settings2, ShieldCheck,
+  LayoutDashboard, Menu, LogOut, Search, Settings2, ShieldCheck,
   Waves, Wrench, X,
 } from "lucide-react";
 import ProductionView from "./components/ProductionView";
@@ -37,6 +39,14 @@ const navGroups = [
 ];
 
 export default function Home() {
+  const router = useRouter();
+  const [currentUser, setCurrentUser] = useState<{ id: string; name: string; email: string; role: "admin" | "inspector" | "viewer"; mustChangePassword: boolean } | null>(null);
+  useEffect(() => {
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then(response => response.ok ? response.json() : null)
+      .then(payload => { if (payload?.success) setCurrentUser(payload.user); })
+      .catch(() => setCurrentUser(null));
+  }, []);
   const [active, setActive] = useState("Overview");
   const [assets, setAssets] = useState<Asset[]>([]);
 const [assetsLoading, setAssetsLoading] = useState(true);
@@ -106,19 +116,20 @@ const [assetsError, setAssetsError] = useState("");
         <div className="workspace-switch"><div className="workspace-avatar">P</div><div className="workspace-copy"><strong>Pertamina Hulu Mahakam</strong><span>Inspection workspace</span></div><ChevronDown size={15}/></div>
         <div className="nav-scroll">
           {navGroups.map(group => <div className="nav-group" key={group.label}><div className="nav-label">{group.label}</div>{group.items.map(item => <button key={item.name} className={`nav-item ${active === item.name ? "active" : ""}`} onClick={() => { setActive(item.name); setSidebarOpen(false); }}><item.icon size={17}/><span>{item.name}</span>{item.name === "Data integration" && <span className="nav-dot"/>}</button>)}</div>)}
+          {currentUser && hasPermission(currentUser.role, "manage_users") && <button className="nav-item" onClick={() => router.push("/admin/users")}><ShieldCheck size={17}/><span>User management</span></button>}
         </div>
         <div className="sidebar-bottom">
           <div className="system-status"><span className={`status-pulse ${assetsLoading ? "checking" : assetsError ? "offline" : "online"}`}/><div><strong>Database status</strong><small>{assetsLoading ? "Checking Neon…" : assetsError ? "Unavailable" : "Neon connected"}</small></div><ChevronRight size={14}/></div>
           <button className="nav-item"><Settings2 size={17}/><span>Settings</span></button>
           <button className="nav-item"><CircleHelp size={17}/><span>Help & support</span></button>
-          <div className="profile"><div className="profile-avatar">GT</div><div className="profile-copy"><strong>Gerard Tarigan</strong><span>Inspection planning</span></div><MoreHorizontal size={18}/></div>
+          <div className="profile"><div className="profile-avatar">{currentUser?.name?.slice(0, 2).toUpperCase() ?? "PH"}</div><div className="profile-copy"><strong>{currentUser?.name ?? "Signed in user"}</strong><span>{currentUser?.role ?? "Loading account"}</span></div><button className="profile-logout" type="button" aria-label="Log out" onClick={async () => { try { await fetch("/api/auth/logout", { method: "POST" }); } finally { router.replace("/login"); router.refresh(); } }}><LogOut size={15}/><span>Log out</span></button></div>
         </div>
       </aside>
 
       <section className="main-area">
         <header className="topbar">
           <div className="topbar-left"><button className="icon-button menu-toggle" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Menu size={19}/></button><div className="breadcrumb">Workspace <ChevronRight size={13}/> <strong>{title}</strong></div></div>
-          <div className="topbar-right"><div className="topbar-date"><CalendarDays size={15}/> {new Date().toLocaleDateString("en-GB", { weekday: "long", day: "2-digit", month: "long", year: "numeric" })}</div><button className="icon-button" type="button" disabled aria-label="Notifications are not configured" title="Notifications are not configured"><Bell size={18}/></button><div className="top-avatar">GT</div></div>
+          <div className="topbar-right"><div className="topbar-date"><CalendarDays size={15}/> {new Date().toLocaleDateString("en-GB", { weekday: "long", day: "2-digit", month: "long", year: "numeric" })}</div><button className="icon-button" type="button" disabled aria-label="Notifications are not configured" title="Notifications are not configured"><Bell size={18}/></button><div className="top-avatar">{currentUser?.name?.slice(0, 2).toUpperCase() ?? "PH"}</div></div>
         </header>
 
         <div className="page-content">

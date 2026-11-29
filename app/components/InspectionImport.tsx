@@ -34,7 +34,6 @@ export default function InspectionImport({ knownAssetIds, onImported }: Props) {
   const [importedError, setImportedError] = useState("");
   const [importedLoading, setImportedLoading] = useState(true);
   const [history, setHistory] = useState<ImportHistory[]>([]);
-  const [uploadedBy, setUploadedBy] = useState("");
   const [manual, setManual] = useState({ assetId: "", inspectionDate: "", method: "UT", thicknessMm: "", pressureBar: "", inspector: "", remarks: "" });
   const [savingManual, setSavingManual] = useState(false);
   const [showManual, setShowManual] = useState(false);
@@ -88,7 +87,7 @@ export default function InspectionImport({ knownAssetIds, onImported }: Props) {
       const response = await fetch("/api/pipeline-inspections", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ csvText: fileText, records: importable, fileName, uploadedBy, rowCount: counts.total, validationErrors: (result?.rows ?? []).filter(row => row.status === "error").map(row => ({ row: row.line, message: row.issues.filter(issue => issue.level === "error").map(issue => issue.message).join("; ") })) }),
+        body: JSON.stringify({ csvText: fileText, records: importable, fileName, rowCount: counts.total, validationErrors: (result?.rows ?? []).filter(row => row.status === "error").map(row => ({ row: row.line, message: row.issues.filter(issue => issue.level === "error").map(issue => issue.message).join("; ") })) }),
       });
       const payload = await response.json();
       if (!response.ok || !payload.success) throw new Error(payload.message ?? "Import failed.");
@@ -109,7 +108,7 @@ export default function InspectionImport({ knownAssetIds, onImported }: Props) {
     }
     setSavingManual(true);
     try {
-      const response = await fetch("/api/pipeline-inspections", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileName: "Manual inspection entry", uploadedBy, records: [{ assetId: manual.assetId, inspectionDate: manual.inspectionDate, method: manual.method, thicknessMm, pressureBar, inspector: manual.inspector.trim(), remarks: manual.remarks }] }) });
+      const response = await fetch("/api/pipeline-inspections", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileName: "Manual inspection entry", records: [{ assetId: manual.assetId, inspectionDate: manual.inspectionDate, method: manual.method, thicknessMm, pressureBar, inspector: manual.inspector.trim(), remarks: manual.remarks }] }) });
       const payload = await response.json();
       if (!response.ok || !payload.success || !payload.imported) throw new Error(payload.errors?.[0]?.message ?? payload.message ?? "Unable to save inspection.");
       await refreshImported(); setImportedError(""); setManual({ assetId: "", inspectionDate: "", method: "UT", thicknessMm: "", pressureBar: "", inspector: "", remarks: "" });
@@ -161,8 +160,6 @@ export default function InspectionImport({ knownAssetIds, onImported }: Props) {
           <div className="form-actions"><button className="button button-primary" disabled={savingManual}><Plus size={15} />{savingManual ? "Saving…" : "Save inspection"}</button></div>
         </form>}
       </section>
-
-      <label className="field">Uploaded by (audit label)<input maxLength={120} value={uploadedBy} onChange={e => setUploadedBy(e.target.value)} placeholder="Enter your name" /></label>
 
       {result && result.rows.length > 0 && (
         <section className="panel table-panel">
@@ -243,7 +240,7 @@ export default function InspectionImport({ knownAssetIds, onImported }: Props) {
           </div>
         </section>
       )}
-      <section className="panel table-panel"><div className="panel-heading"><div><div className="panel-kicker">IMPORT AUDIT</div><h2>Recent import history</h2><p>Most recent 100 import attempts, including row level failures and duplicates.</p></div></div><div className="table-scroll"><table><thead><tr><th>TIME</th><th>TYPE</th><th>FILE</th><th>UPLOADED BY</th><th>ROWS</th><th>IMPORTED</th><th>FAILED</th><th>DUPLICATES</th><th>ERRORS</th></tr></thead><tbody>{history.map(item => <tr key={item.id}><td>{new Date(item.createdAt).toLocaleString()}</td><td>{item.dataType}</td><td>{item.fileName}</td><td>{item.uploadedBy}</td><td>{item.totalRows}</td><td>{item.imported}</td><td>{item.failed}</td><td>{item.duplicates}</td><td>{item.errors?.length ? item.errors.map(issue => `Row ${issue.row}: ${issue.message}`).join(" · ") : "—"}</td></tr>)}</tbody></table>{!history.length && !importedLoading && <div className="empty-state">No import attempts recorded yet. Apply migrations 004 and 005 to enable history.</div>}</div></section>
+      <section className="panel table-panel"><div className="panel-heading"><div><div className="panel-kicker">IMPORT AUDIT</div><h2>Recent import history</h2><p>Most recent 100 import attempts, including row level failures and duplicates.</p></div></div><div className="table-scroll"><table><thead><tr><th>TIME</th><th>TYPE</th><th>FILE</th><th>UPLOADED BY</th><th>ROWS</th><th>IMPORTED</th><th>FAILED</th><th>DUPLICATES</th><th>ERRORS</th></tr></thead><tbody>{history.map(item => <tr key={item.id}><td>{new Date(item.createdAt).toLocaleString()}</td><td>{item.dataType}</td><td>{item.fileName}</td><td>{item.uploadedBy}</td><td>{item.totalRows}</td><td>{item.imported}</td><td>{item.failed}</td><td>{item.duplicates}</td><td>{item.errors?.length ? item.errors.map(issue => `Row ${issue.row}: ${issue.message}`).join(" · ") : "—"}</td></tr>)}</tbody></table>{!history.length && !importedLoading && <div className="empty-state">No import attempts recorded yet. Apply migrations 005 and 006 to enable history.</div>}</div></section>
     </div>
   );
 }

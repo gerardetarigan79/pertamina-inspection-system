@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requirePermission } from "../../lib/auth";
 import { getSql } from "../../lib/db";
 import { todayInJakarta } from "../../lib/dates";
 
@@ -6,6 +7,8 @@ export const dynamic = "force-dynamic";
 const DEPARTMENTS = ["Pipeline", "Surface Facility"] as const;
 
 export async function GET(request: NextRequest) {
+  const authorization = await requirePermission(request, "read_workspace");
+  if (!authorization.authorized) return authorization.response;
   try {
     const department = request.nextUrl.searchParams.get("department");
     if (department && !DEPARTMENTS.includes(department as (typeof DEPARTMENTS)[number])) {
@@ -33,6 +36,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const authorization = await requirePermission(request, "write_monitoring");
+  if (!authorization.authorized) return authorization.response;
   try {
     const body: unknown = await request.json();
     if (!body || typeof body !== "object" || Array.isArray(body)) {
@@ -99,6 +104,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  const authorization = await requirePermission(request, "write_monitoring");
+  if (!authorization.authorized) return authorization.response;
   try {
     const id = request.nextUrl.searchParams.get("id");
     if (!id || !/^\d+$/.test(id)) return NextResponse.json({ success: false, message: "A valid record ID is required." }, { status: 400 });

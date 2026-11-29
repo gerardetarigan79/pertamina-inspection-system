@@ -9,7 +9,6 @@ type HistoryItem = { id: string; dataType: string; fileName: string; uploadedBy:
 export default function MonitoringImport({ knownAssetIds, onImported }: { knownAssetIds: string[]; onImported?: (count: number) => void }) {
   const [fileName, setFileName] = useState("");
   const [fileText, setFileText] = useState("");
-  const [uploadedBy, setUploadedBy] = useState("");
   const [result, setResult] = useState<MonitoringParseResult | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [error, setError] = useState("");
@@ -52,7 +51,6 @@ export default function MonitoringImport({ knownAssetIds, onImported }: { knownA
           records: importable,
           csvText: fileText,
           fileName,
-          uploadedBy,
           rowCount: result.rows.length,
           validationErrors: failures.map(row => ({ row: row.line, message: row.issues.map(issue => issue.message).join("; ") })),
         }),
@@ -78,7 +76,6 @@ export default function MonitoringImport({ knownAssetIds, onImported }: { knownA
         <small>Columns: asset_id, reading_date, coupon_id, coupon_initial, coupon_initial_unit, coupon_final, coupon_final_unit, exposure_days, injected_l, injection_rate, injection_rate_unit</small>
         <input ref={inputRef} type="file" accept=".csv,text/csv" hidden onChange={event => void selectFile(event.target.files?.[0])} />
       </label>
-      <label className="field">Uploaded by (audit label)<input maxLength={120} value={uploadedBy} onChange={event => setUploadedBy(event.target.value)} placeholder="Enter your name" /></label>
       {result?.fileErrors.map(message => <div className="import-error" key={message}>{message}</div>)}
       {error && <div className="sync-error" role="alert">{error}</div>}
     </section>
