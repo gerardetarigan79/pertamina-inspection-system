@@ -4,13 +4,15 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
-type Account={id:string;name:string;email:string;role:"admin"|"inspector"|"viewer";isActive:boolean;mustChangePassword:boolean;revokedSessions?:number};
+type Account={id:string;name:string;email:string;role:"admin"|"inspector"|"viewer";isActive:boolean;mustChangePassword:boolean;createdAt?:string;updatedAt?:string;updatedBy?:string|null;revokedSessions?:number};
 
 export default function AdminUsersPage() {
   const router=useRouter();
   const [users,setUsers]=useState<Account[]>([]);
   const [loading,setLoading]=useState(true);
   const [saving,setSaving]=useState(false);
+  const [updatingId,setUpdatingId]=useState<string|null>(null);
+  const [confirmDeactivateId,setConfirmDeactivateId]=useState<string|null>(null);
   const [error,setError]=useState("");
   const [success,setSuccess]=useState("");
   const [name,setName]=useState("");
@@ -45,14 +47,23 @@ export default function AdminUsersPage() {
   }
 
   async function update(id:string,changes:Partial<Pick<Account,"role"|"isActive">>){
-    setError("");setSuccess("");
+    if(updatingId) return;
+    setError("");setSuccess("");setUpdatingId(id);
     try{
       const response=await fetch("/api/admin/users/"+id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(changes)});
       const result=await response.json();
       if(!response.ok||!result.success)throw new Error(result.message??"Unable to update account.");
-      setSuccess(result.user.revokedSessions?("Account updated. "+result.user.revokedSessions+" session(s) revoked."):"Account updated.");
+      setConfirmDeactivateId(null);
+      if(changes.isActive === false) {
+        setSuccess("Account deactivated. "+(result.user.revokedSessions ?? 0)+" active session(s) revoked.");
+      } else if(changes.isActive === true) {
+        setSuccess("Account reactivated. The user must sign in again.");
+      } else {
+        setSuccess("Role updated. The new permissions apply on the next request.");
+      }
       await load();
     }catch(cause){setError(cause instanceof Error?cause.message:"Unable to update account.");}
+    finally{setUpdatingId(null);}
   }
 
   async function logout(){
@@ -77,13 +88,18 @@ export default function AdminUsersPage() {
         <div className="admin-table-heading"><div><h2>Accounts</h2><p>{users.length} account(s)</p></div><button className="admin-refresh" onClick={()=>void load()} disabled={loading}>Refresh</button></div>
         {error&&<p className="auth-error" role="alert">{error}</p>}{success&&<p className="auth-success" role="status">{success}</p>}
         {loading?<p className="auth-hint">Loading accounts…</p>:<div className="admin-table-wrap"><table className="admin-table">
-          <thead><tr><th>User</th><th>Role</th><th>Status</th><th>First login</th><th>Actions</th></tr></thead>
+          <thead><tr><th>User</th><th>Role</th><th>Status</th><th>First login</th><th>Last updated</th><th>Actions</th></tr></thead>
           <tbody>{users.map(user=><tr key={user.id}>
             <td><strong>{user.name}</strong><small>{user.email}</small></td>
-            <td><select aria-label={"Role for "+user.email} value={user.role} onChange={e=>void update(user.id,{role:e.target.value as Account["role"]})}><option value="admin">Admin</option><option value="inspector">Inspector</option><option value="viewer">Viewer</option></select></td>
+            <td><select aria-label={"Role for "+user.email} value={user.role} disabled={updatingId!==null} onChange={e=>void update(user.id,{role:e.target.value as Account["role"]})}><option value="admin">Admin</option><option value="inspector">Inspector</option><option value="viewer">Viewer</option></select></td>
             <td><span className={user.isActive?"admin-status active":"admin-status inactive"}>{user.isActive?"Active":"Inactive"}</span></td>
             <td>{user.mustChangePassword?"Password change required":"Complete"}</td>
-            <td><button className={user.isActive?"admin-action danger":"admin-action"} onClick={()=>void update(user.id,{isActive:!user.isActive})}>{user.isActive?"Deactivate":"Reactivate"}</button></td>
+            <td>{user.updatedAt ? <><strong>{new Date(user.updatedAt).toLocaleString()}</strong><small>{user.updatedBy ? "by "+user.updatedBy : "Update history unavailable"}</small></> : "—"}</td>
+            <td>{confirmDeactivateId===user.id ? <div className="admin-confirm-actions">
+              <span className="admin-confirm-note">This revokes all active sessions.</span>
+              <button className="admin-action danger" disabled={updatingId!==null} onClick={()=>void update(user.id,{isActive:false})}>{updatingId===user.id?"Deactivating…":"Confirm deactivate"}</button>
+              <button className="admin-action" disabled={updatingId!==null} onClick={()=>setConfirmDeactivateId(null)}>Cancel</button>
+            </div> : <button className={user.isActive?"admin-action danger":"admin-action"} disabled={updatingId!==null} onClick={()=>user.isActive?setConfirmDeactivateId(user.id):void update(user.id,{isActive:true})}>{updatingId===user.id?"Updating…":user.isActive?"Deactivate":"Reactivate"}</button>}</td>
           </tr>)}</tbody>
         </table></div>}
       </section>
