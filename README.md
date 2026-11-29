@@ -1,20 +1,88 @@
-# PHM Intelligence — Frontend Prototype
+# PHM Intelligence — Asset Integrity Workspace
 
-A frontend-only prototype for a centralized inspection, corrosion, production-data and asset-integrity workspace.
+A Next.js App Router application for the Pertamina Hulu Mahakam asset-integrity workspace.
 
 ## Stack
-- Next.js App Router
-- React + TypeScript
-- Lucide React
-- Custom CSS
+
+- Next.js App Router, React and TypeScript
+- Neon PostgreSQL via `@neondatabase/serverless`
+- Cookie-based authentication with server-side session revocation
+- Role-based access control for workspace and API operations
 
 ## Run locally
+
+1. Install dependencies:
+
+   ```bash
+   npm install
+   ```
+
+2. Copy `.env.example` to `.env.local` and set the values described below.
+
+3. Start the development server:
+
+   ```bash
+   npm run dev
+   ```
+
+## Environment variables
+
+| Variable | Used by | Purpose |
+|---|---|---|
+| `DATABASE_URL` | Application runtime | Neon **pooled** PostgreSQL URL; hostname contains `-pooler` |
+| `AUTH_SECRET` | Application runtime | Random signing key, at least 32 characters |
+| `DIRECT_URL` | First-admin seed script | Neon **direct / unpooled** PostgreSQL URL; hostname does not contain `-pooler` |
+| `SEED_ADMIN_EMAIL` | First-admin seed script | Initial administrator email |
+| `SEED_ADMIN_PASSWORD` | First-admin seed script | Temporary administrator password (12–72 UTF-8 bytes) |
+
+Generate an application secret with:
+
 ```bash
-npm install
-npm run dev
+node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
 ```
 
-## Notes
-- All dashboard values and asset records are illustrative sample data, not live Pertamina information.
-- Authentication, database persistence, source-system integrations (SAP, Direct Viewer and pipeline database), imports, exports and reporting workflows are not connected yet.
-- The initial prototype focuses on the overview dashboard, navigation, department filter and asset search.
+Keep `.env.local` out of Git. The repository's `.gitignore` already excludes `.env*.local`. Never put credentials in source code, GitHub commits, client-side `NEXT_PUBLIC_*` variables, or PR comments.
+
+## Database-owner setup (Neon PostgreSQL)
+
+The database owner should perform these steps on the **same Neon project and database branch** that the deployed application's `DATABASE_URL` will use.
+
+1. Open Neon Console and select the intended database and branch.
+2. Open **SQL Editor** and execute the complete contents of [`database/migrations/004_authentication.sql`](database/migrations/004_authentication.sql). This adds the authentication tables and indexes; it does not modify the existing asset, production, inspection, or corrosion-monitoring tables.
+3. Provide the application operator with the Neon connection details through a secure channel. Use the pooled URL for `DATABASE_URL` and the direct (non-pooler) URL for `DIRECT_URL`.
+4. On a trusted machine with this repository checked out, create a local `.env.local` containing `DIRECT_URL`, `SEED_ADMIN_EMAIL`, and `SEED_ADMIN_PASSWORD`. Then run:
+
+   ```bash
+   npm install
+   npm run db:seed-admin
+   ```
+
+   This creates the first active administrator with a bcrypt password hash and requires a password change on first sign-in. The script refuses to create a second initial administrator if an active administrator already exists. Do not run it in Vercel builds or commit the seed credentials.
+
+5. In the Vercel project settings, configure the pooled `DATABASE_URL` and a generated `AUTH_SECRET` for Production, Preview, and Development as appropriate. The database owner should decide which deployment environments are allowed to access the production database. `DIRECT_URL` and seed credentials are not required by the deployed web application.
+6. Deploy the application. Sign in with the seeded administrator account and change the temporary password when prompted.
+
+For later accounts, use **User management** in the application. Do not ask users to self-register; an administrator creates accounts and assigns roles.
+
+## Authentication and access control
+
+- Roles: `admin`, `inspector`, and `viewer`.
+- Admin: full workspace, operational, system-health, and account-management access.
+- Inspector: workspace read access plus inspection import/write and corrosion-monitoring operations.
+- Viewer: read-only workspace access.
+- Authentication uses an HTTP-only, Secure-in-production, SameSite=Lax cookie. The browser receives a signed session token; only its SHA-256 hash is stored in PostgreSQL.
+- Sessions expire after eight hours. Logout revokes the server-side session and clears the cookie.
+- Login attempts are rate-limited by client IP; user accounts are temporarily locked after repeated failed password attempts.
+- Temporary passwords must be changed at first sign-in.
+- Page access is enforced by Next.js middleware, and data APIs independently enforce permissions. UI visibility is not relied on as the security boundary.
+
+## Verification
+
+```bash
+npm run type-check
+npm test
+npm run lint
+npm run build
+```
+
+The database owner should apply the authentication migration before deploying the authenticated application. No credentials or administrator accounts are included in this repository.
