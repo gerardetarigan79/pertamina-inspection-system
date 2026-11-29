@@ -27,7 +27,7 @@ const dateLabel = (value: string) => new Date(value + "T00:00:00").toLocaleDateS
 const csvCell = (value: unknown) => '"' + String(value ?? "").replace(/"/g, '""') + '"';
 const formatNumber = (value: number | null | undefined, digits = 2) => value == null || !Number.isFinite(Number(value)) ? "—" : Number(value).toFixed(digits);
 
-export default function UnifiedInsightsView({ department, notify }: { department: string; notify: (message: string) => void }) {
+export default function UnifiedInsightsView({ department, notify, canExport = false }: { department: string; notify: (message: string) => void; canExport?: boolean }) {
   const [assets, setAssets] = useState<Asset[]>([]);
   const [inspections, setInspections] = useState<Inspection[]>([]);
   const [production, setProduction] = useState<Production[]>([]);
@@ -199,10 +199,10 @@ export default function UnifiedInsightsView({ department, notify }: { department
       <section className="panel" style={{ padding: 24, marginBottom: 18 }}>
         <div className="panel-heading">
           <div><div className="panel-kicker">US-05 / CONSOLIDATED DATA</div><h2>Unified asset evaluation</h2><p>Inspection measurements and operating parameters linked through the unified Asset ID</p></div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {canExport && <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button className="button button-outline" onClick={exportCsv}><FileSpreadsheet size={15} /> Export Excel-compatible CSV</button>
             <button className="button button-primary" onClick={() => window.print()}><Printer size={15} /> Save as PDF</button>
-          </div>
+          </div>}
         </div>
         <div className="metric-grid" style={{ marginTop: 20 }}>
           <InsightMetric label="Registered assets" value={filtered.length} icon={<Activity size={18} />} />

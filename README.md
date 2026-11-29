@@ -76,6 +76,29 @@ For later accounts, use **User management** in the application. Do not ask users
 - Temporary passwords must be changed at first sign-in.
 - Page access is enforced by Next.js middleware, and data APIs independently enforce permissions. UI visibility is not relied on as the security boundary.
 
+### US-02 page and action permission matrix
+
+| Page or action | Permission | Admin | Inspector | Viewer |
+|---|---|:---:|:---:|:---:|
+| Overview, asset register, inspection records, corrosion monitoring, production data, asset condition | `read_workspace` | Yes | Yes | Yes |
+| Data integration and pipeline CSV import | `import_data` | Yes | Yes | No |
+| Reports / alert review and CSV/PDF report export | `review_alerts` | Yes | Yes | No |
+| Work programs | `manage_work_programs` | Yes | Yes | No |
+| Create or delete corrosion-monitoring readings | `write_monitoring` | Yes | Yes | No |
+| Manage user accounts and roles | `manage_users` | Yes | No | No |
+| Database/system health endpoint | `view_system_health` | Yes | No | No |
+
+Navigation entries and write controls are filtered by the signed-in user's role. This is only the user-interface layer: middleware protects page routes, and API handlers independently return `401` for unauthenticated requests or `403` when the authenticated role lacks the required permission. Read endpoints for assets, inspections, production, pipeline inspections, and monitoring require `read_workspace`; pipeline import requires `import_data`; monitoring create/delete requires `write_monitoring`; user-management endpoints require `manage_users`.
+
+### Owner/deployment tasks for US-02
+
+US-02 introduces **no additional database migration, database column, or Vercel environment variable**. It relies on the authentication foundation in the preceding PR:
+
+1. Merge/deploy the authentication PR first.
+2. Ensure the database owner has already applied `database/migrations/004_authentication.sql`, seeded the first administrator, and that Vercel has the correct pooled `DATABASE_URL` and `AUTH_SECRET`.
+3. The initial administrator can create user accounts and assign `admin`, `inspector`, or `viewer` roles from **User management**. No manual SQL role updates are required for subsequent accounts.
+4. Review role assignments with the system owner before granting operational permissions. Only assign `admin` to trusted administrators.
+
 ## Verification
 
 ```bash

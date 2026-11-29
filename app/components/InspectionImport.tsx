@@ -16,6 +16,7 @@ type StoredPipelineInspection = {
 type Props = {
   knownAssetIds: string[]; // from the asset register
   onImported?: (count: number, records: CleanRecord[]) => void;
+  canImport?: boolean;
 };
 
 const PILL: Record<RowStatus, { cls: string; label: string }> = {
@@ -24,7 +25,7 @@ const PILL: Record<RowStatus, { cls: string; label: string }> = {
   error: { cls: "critical", label: "Error" },
 };
 
-export default function InspectionImport({ knownAssetIds, onImported }: Props) {
+export default function InspectionImport({ knownAssetIds, onImported, canImport = false }: Props) {
   const [fileName, setFileName] = useState("");
   const [result, setResult] = useState<ParseResult | null>(null);
   const [filter, setFilter] = useState<"all" | RowStatus>("all");
@@ -89,7 +90,7 @@ export default function InspectionImport({ knownAssetIds, onImported }: Props) {
 
   return (
     <div className="import-wrap">
-      <section className="panel">
+      {canImport ? <section className="panel">
         <div className="panel-heading">
           <div>
             <div className="panel-kicker">PIPELINE INSPECTION</div>
@@ -115,9 +116,17 @@ export default function InspectionImport({ knownAssetIds, onImported }: Props) {
         {result?.fileErrors.map(msg => <div className="import-error" key={msg}>{msg}</div>)}
         {importedLoading && <div className="empty-state">Loading previously stored pipeline inspections from Neon…</div>}
         {importedError && <div className="sync-error" role="alert">{importedError}</div>}
-      </section>
+      </section> : <section className="panel">
+        <div className="panel-heading">
+          <div><div className="panel-kicker">PIPELINE INSPECTION</div><h2>Pipeline inspection records</h2>
+            <p>Your role allows you to view these records but not import or change them.</p>
+          </div>
+        </div>
+        {importedLoading && <div className="empty-state">Loading pipeline inspections from Neon…</div>}
+        {importedError && <div className="sync-error" role="alert">{importedError}</div>}
+      </section>}
 
-      {result && result.rows.length > 0 && (
+      {canImport && result && result.rows.length > 0 && (
         <section className="panel table-panel">
           <div className="panel-heading table-heading">
             <div>
@@ -167,6 +176,10 @@ export default function InspectionImport({ knownAssetIds, onImported }: Props) {
             </table>
           </div>
         </section>
+      )}
+
+      {!canImport && !importedLoading && !importedError && imported.length === 0 && (
+        <section className="panel"><div className="empty-state">No pipeline inspection records are currently available.</div></section>
       )}
 
       {imported.length > 0 && (

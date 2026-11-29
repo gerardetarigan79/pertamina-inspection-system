@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { AUTH_COOKIE_NAME } from "./app/lib/auth-security";
 import { getAuthenticatedUser } from "./app/lib/auth";
-import { hasPermission } from "./app/lib/permissions";
+import { hasPermission, routePermission } from "./app/lib/permissions";
 
 export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
@@ -26,7 +26,7 @@ export async function middleware(request: NextRequest) {
   }
   if (user.mustChangePassword && path !== "/change-password") return NextResponse.redirect(new URL("/change-password", request.url));
   if (!user.mustChangePassword && path === "/change-password") return NextResponse.redirect(new URL("/", request.url));
-  if (path.startsWith("/admin") && !hasPermission(user.role, "manage_users")) return NextResponse.redirect(new URL("/", request.url));
+  if (!hasPermission(user.role, routePermission(path))) return NextResponse.redirect(new URL("/", request.url));
   return NextResponse.next();
 }
 
