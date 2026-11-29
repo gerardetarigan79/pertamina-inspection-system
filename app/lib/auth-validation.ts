@@ -1,4 +1,4 @@
-import { isRole, type Role } from "./permissions.ts";
+import { isRole, type Role } from "./permissions";
 
 export function parseLoginInput(value: unknown): { email: string; password: string } | null {
   if (!value || typeof value !== "object") return null;
