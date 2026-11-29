@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requirePermission } from "../../lib/auth";
 import { getSql } from "../../lib/db";
 
 export const dynamic = "force-dynamic";
@@ -6,6 +7,8 @@ export const dynamic = "force-dynamic";
 const DEPARTMENTS = ["Pipeline", "Surface Facility"] as const;
 
 export async function GET(request: NextRequest) {
+  const authorization = await requirePermission(request, "read_workspace");
+  if (!authorization.authorized) return authorization.response;
   try {
     const sql = getSql();
     const department = request.nextUrl.searchParams.get("department");
