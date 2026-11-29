@@ -10,7 +10,7 @@ import {
 import ProductionView from "./components/ProductionView";
 import InspectionView from "./components/InspectionView";
 import AssetConditionView from "./components/AssetConditionView";
-import InspectionImport from "./components/InspectionImport";
+import DataImportWorkspace from "./components/DataImportWorkspace";
 import MonitoringView from "./components/MonitoringView";
 import UnifiedInsightsView from "./components/UnifiedInsightsView";
 import type { RegisteredAsset } from "./lib/types";
@@ -228,7 +228,7 @@ const [assetsError, setAssetsError] = useState("");
 
   </section>
 ) : active === "Production data" ? <ProductionView assets={registeredAssets} department={department} period={period} notify={notify}/>
-          : active === "Inspection records" ? (department === "Pipeline" ? <InspectionImport knownAssetIds={assets.map(a => a.asset_id)} onImported={n => notify(`${n} pipeline inspection records saved to Neon.`)}/> : <InspectionView assets={registeredAssets} department={department} period={period} notify={notify}/>)          : active === "Corrosion monitoring" ? <MonitoringView assets={registeredAssets} department={department} notify={notify}/>
+          : active === "Inspection records" ? (department === "Pipeline" ? <DataImportWorkspace knownAssetIds={assets.map(a => a.asset_id)} onInspectionImported={n => notify(`${n} pipeline inspection records saved to Neon.`)} onMonitoringImported={n => notify(`${n} corrosion monitoring records saved to Neon.`)} /> : <InspectionView assets={registeredAssets} department={department} period={period} notify={notify}/>)          : active === "Corrosion monitoring" ? <MonitoringView assets={registeredAssets} department={department} notify={notify}/>
           : active === "Asset condition" ? <AssetConditionView assets={registeredAssets} assetsLoading={assetsLoading} assetsError={assetsError} department={department} period={period} notify={notify} initialCondition="All" onBack={() => setActive("Overview")}/>
           : <section className="panel placeholder-panel"><div className="placeholder-icon"><Command size={25}/></div><div className="panel-kicker">{active.toUpperCase()}</div><h2>{active} workspace</h2><p>This section is not connected to an active backend workflow yet. No sample records are generated for this view.</p><button className="button button-primary" onClick={() => setActive("Overview")}>Back to overview</button></section>}
           <footer className="footer"><span>PHM INTELLIGENCE <span className="footer-sep">/</span> INTERNAL WORKSPACE</span><span>Database-backed workspace · Neon records</span><span>v0.1.0</span></footer>

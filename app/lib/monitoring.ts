@@ -1,5 +1,5 @@
 import { getAsset } from "./assets";
-import { APP_TODAY, addDays, formatDate } from "./dates";
+import { APP_TODAY, formatDate } from "./dates";
 import { round } from "./numbers";
 import type { MonitoringRecord, RegisteredAsset } from "./types";
 
@@ -29,12 +29,19 @@ export const weightLossMg = (r: MonitoringRecord) => (r.couponInitialG - r.coupo
 export const lossRateMgPerDay = (r: MonitoringRecord) => weightLossMg(r) / r.exposureDays;
 export type FormErrors = Partial<Record<keyof FormValues, string>>;
 
+function isIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
 export function validate(v: FormValues, existing: MonitoringRecord[], assets: readonly RegisteredAsset[]): FormErrors {
   const e: FormErrors = {};
   if (!v.assetId) e.assetId = "Select an asset from the register.";
   else if (!getAsset(assets, v.assetId)) e.assetId = "Asset ID is not in the asset register.";
   if (!v.date) e.date = "Date is required.";
-  else if (!/^\d{4}-\d{2}-\d{2}$/.test(v.date) || addDays(v.date, 0) !== v.date) e.date = "Enter a valid date.";
+  else if (!isIsoDate(v.date)) e.date = "Enter a valid date.";
   else if (v.date > APP_TODAY) e.date = `Date cannot be after today (${formatDate(APP_TODAY)}).`;
   const coupon = v.couponId.trim();
   if (!coupon) e.couponId = "Coupon ID is required.";
@@ -42,6 +49,7 @@ export function validate(v: FormValues, existing: MonitoringRecord[], assets: re
   const f = WEIGHT_UNITS[v.weightUnit], initial = parseNumber(v.initial) * f, retrieved = parseNumber(v.retrieved) * f;
   if (Number.isNaN(initial)) e.initial = "Enter the initial weight as a number.";
   else if (initial <= 0) e.initial = "Initial weight must be greater than 0.";
+  else if (initial > 1_000_000) e.initial = "Initial weight exceeds the supported range.";
   if (Number.isNaN(retrieved)) e.retrieved = "Enter the retrieved weight as a number.";
   else if (retrieved < 0) e.retrieved = "Retrieved weight cannot be negative.";
   else if (!Number.isNaN(initial) && retrieved > initial) e.retrieved = "Retrieved weight cannot exceed the initial weight. Check the value and unit.";
@@ -51,10 +59,14 @@ export function validate(v: FormValues, existing: MonitoringRecord[], assets: re
   const injected = parseNumber(v.injectedL);
   if (Number.isNaN(injected)) e.injectedL = "Enter the injected volume in litres.";
   else if (injected < 0) e.injectedL = "Injected volume cannot be negative.";
+  else if (injected > 10_000_000) e.injectedL = "Injected volume exceeds the supported range.";
   const rate = parseNumber(v.rateValue);
   if (Number.isNaN(rate)) e.rateValue = "Enter the measured injection rate as a number, e.g. 2.5.";
   else if (rate < 0) e.rateValue = "Injection rate cannot be negative.";
-  if (!e.assetId && !e.date && !e.couponId && existing.some(r => r.assetId === v.assetId && r.date === v.date && r.couponId.toLowerCase() === coupon.toLowerCase())) {
+  else if (rate * RATE_UNITS[v.rateUnit] > 10_000_000) e.rateValue = "Injection rate exceeds the supported range.";
+  if (v.assetId && v.date && coupon && existing.some(r =>
+    r.assetId === v.assetId && r.date === v.date && r.couponId.toLowerCase() === coupon.toLowerCase()
+  )) {
     e.couponId = "A record for this asset, date and coupon already exists.";
   }
   return e;
@@ -64,7 +76,7 @@ export function buildRecord(v: FormValues): MonitoringRecord {
   const f = WEIGHT_UNITS[v.weightUnit];
   return {
     id: "", // The database assigns the canonical record ID on insert.
-    assetId: v.assetId, date: v.date, couponId: v.couponId.trim(),
+    assetId: v.assetId, date: v.date, couponId: v.couponId.trim().toUpperCase(),
     couponInitialG: round(parseNumber(v.initial) * f, 4),
     couponFinalG: round(parseNumber(v.retrieved) * f, 4),
     exposureDays: parseNumber(v.exposureDays), inhibitor: v.inhibitor.trim(),

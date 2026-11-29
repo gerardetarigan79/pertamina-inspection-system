@@ -1,5 +1,6 @@
 // US-04 (pipeline inspection import) + US-06 (Asset ID & unit validation)
 // Pure functions, no React, so they can be unit-tested or moved to a backend later.
+import { todayInJakarta } from "./dates";
 
 export const REQUIRED_COLUMNS = [
   "asset_id", "inspection_date", "method", "measured_thickness",
@@ -20,6 +21,7 @@ export type RowStatus = "valid" | "warning" | "error";
 export type Issue = { field: string; message: string; level: Level };
 
 export type CleanRecord = {
+  sourceRow?: number;
   assetId: string;
   inspectionDate: string; // ISO yyyy-mm-dd
   method: string;
@@ -116,7 +118,7 @@ export function validateInspectionCsv(text: string, knownAssetIds: string[]): Pa
 
   const known = new Set(knownAssetIds.map(id => id.toUpperCase()));
   const seen = new Set<string>();
-  const today = new Date();
+  const today = todayInJakarta();
   const rows: ParsedRow[] = [];
 
   table.slice(1).forEach((cells, idx) => {
@@ -136,7 +138,7 @@ export function validateInspectionCsv(text: string, knownAssetIds: string[]): Pa
     // --- Date ---
     const date = parseDate(raw.inspection_date);
     if (!date) err("inspection_date", "Invalid date. Use YYYY-MM-DD or DD/MM/YYYY.");
-    else if (date.getTime() > today.getTime()) err("inspection_date", "Inspection date is in the future.");
+    else if (toIso(date) > today) err("inspection_date", "Inspection date is in the future.");
 
     // --- Method ---
     const method = raw.method.toUpperCase();
@@ -175,9 +177,10 @@ export function validateInspectionCsv(text: string, knownAssetIds: string[]): Pa
     if (!raw.inspector) err("inspector", "Inspector name is empty.");
 
     // --- Duplicates inside the file ---
-    if (date && assetId && method) {
-      const key = `${assetId}|${toIso(date)}|${method}`;
-      if (seen.has(key)) err("asset_id", "Duplicate of an earlier row (same asset, date and method).");
+    if (date && assetId && method && thicknessMm !== null) {
+      // Keep client duplicate checks consistent with Neon uniqueness.
+      const key = `${assetId}|${toIso(date)}|${method}|${thicknessMm}`;
+      if (seen.has(key)) err("asset_id", "Duplicate of an earlier row (same asset, date, method and thickness).");
       seen.add(key);
     }
 
@@ -186,6 +189,7 @@ export function validateInspectionCsv(text: string, knownAssetIds: string[]): Pa
     rows.push({
       line: idx + 2, raw, issues, status,
       clean: hasError ? undefined : {
+        sourceRow: idx + 2,
         assetId, inspectionDate: toIso(date!), method, thicknessMm: thicknessMm!,
         pressureBar, inspector: raw.inspector, remarks: raw.remarks ?? "",
       },

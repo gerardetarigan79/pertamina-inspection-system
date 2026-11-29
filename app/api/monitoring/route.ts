@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSql } from "../../lib/db";
+import { todayInJakarta } from "../../lib/dates";
 
 export const dynamic = "force-dynamic";
 const DEPARTMENTS = ["Pipeline", "Surface Facility"] as const;
@@ -41,7 +42,7 @@ export async function POST(request: NextRequest) {
     const payload = body as Record<string, unknown>;
     const assetId = typeof payload.assetId === "string" ? payload.assetId.trim() : "";
     const date = typeof payload.date === "string" ? payload.date : "";
-    const couponId = typeof payload.couponId === "string" ? payload.couponId.trim() : "";
+    const couponId = typeof payload.couponId === "string" ? payload.couponId.trim().toUpperCase() : "";
     const inhibitor = typeof payload.inhibitor === "string" ? payload.inhibitor.trim() : "";
     const notes = typeof payload.notes === "string" ? payload.notes.trim() : "";
 
@@ -65,7 +66,7 @@ export async function POST(request: NextRequest) {
 
     if (assetId.length > 100) return NextResponse.json({ success: false, message: "Asset ID is too long." }, { status: 400 });
     if (!validDate) return NextResponse.json({ success: false, message: "Enter a valid reading date (YYYY-MM-DD)." }, { status: 400 });
-    if (date > new Date().toISOString().slice(0, 10)) return NextResponse.json({ success: false, message: "Reading date cannot be in the future." }, { status: 400 });
+    if (date > todayInJakarta()) return NextResponse.json({ success: false, message: "Reading date cannot be in the future." }, { status: 400 });
     if (couponId.length < 1 || couponId.length > 30) return NextResponse.json({ success: false, message: "Coupon ID must contain 1–30 characters." }, { status: 400 });
     if (inhibitor.length > 60 || notes.length > 200) return NextResponse.json({ success: false, message: "Inhibitor name or notes exceed the allowed length." }, { status: 400 });
     if (![initial, retrieved, days, injected, rate].every(Number.isFinite)) return NextResponse.json({ success: false, message: "Numeric fields must contain valid numbers." }, { status: 400 });

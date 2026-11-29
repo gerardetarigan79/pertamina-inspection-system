@@ -17,7 +17,7 @@ type Props = {
   knownAssetIds: string[]; // from the asset register
   onImported?: (count: number, records: CleanRecord[]) => void;
 };
-type ImportHistory = { id: string; fileName: string; uploadedBy: string; totalRows: number; imported: number; failed: number; duplicates: number; createdAt: string; errors: { row: number; message: string }[] };
+type ImportHistory = { id: string; dataType: string; fileName: string; uploadedBy: string; totalRows: number; imported: number; failed: number; duplicates: number; createdAt: string; errors: { row: number; message: string }[] };
 
 const PILL: Record<RowStatus, { cls: string; label: string }> = {
   valid: { cls: "healthy", label: "Valid" },
@@ -27,14 +27,17 @@ const PILL: Record<RowStatus, { cls: string; label: string }> = {
 
 export default function InspectionImport({ knownAssetIds, onImported }: Props) {
   const [fileName, setFileName] = useState("");
+  const [fileText, setFileText] = useState("");
   const [result, setResult] = useState<ParseResult | null>(null);
   const [filter, setFilter] = useState<"all" | RowStatus>("all");
   const [imported, setImported] = useState<CleanRecord[]>([]);
   const [importedError, setImportedError] = useState("");
   const [importedLoading, setImportedLoading] = useState(true);
   const [history, setHistory] = useState<ImportHistory[]>([]);
+  const [uploadedBy, setUploadedBy] = useState("");
   const [manual, setManual] = useState({ assetId: "", inspectionDate: "", method: "UT", thicknessMm: "", pressureBar: "", inspector: "", remarks: "" });
   const [savingManual, setSavingManual] = useState(false);
+  const [showManual, setShowManual] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const refreshImported = useCallback(async () => {
@@ -57,12 +60,15 @@ export default function InspectionImport({ knownAssetIds, onImported }: Props) {
 
   const handleFile = async (file?: File) => {
     if (!file) return;
+    if (file.size > 5_000_000) { setImportedError("CSV files are limited to 5 MB."); return; }
+    const text = await file.text();
     setFileName(file.name);
+    setFileText(text);
     setFilter("all");
-    setResult(validateInspectionCsv(await file.text(), knownAssetIds));
+    setResult(validateInspectionCsv(text, knownAssetIds));
   };
 
-  const reset = () => { setResult(null); setFileName(""); if (inputRef.current) inputRef.current.value = ""; };
+  const reset = () => { setResult(null); setFileName(""); setFileText(""); if (inputRef.current) inputRef.current.value = ""; };
 
   const counts = useMemo(() => {
     const rows = result?.rows ?? [];
@@ -82,7 +88,7 @@ export default function InspectionImport({ knownAssetIds, onImported }: Props) {
       const response = await fetch("/api/pipeline-inspections", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ records: importable, fileName, rowCount: counts.total, validationErrors: (result?.rows ?? []).filter(row => row.status === "error").map(row => ({ row: row.line, message: row.issues.filter(issue => issue.level === "error").map(issue => issue.message).join("; ") })) }),
+        body: JSON.stringify({ csvText: fileText, records: importable, fileName, uploadedBy, rowCount: counts.total, validationErrors: (result?.rows ?? []).filter(row => row.status === "error").map(row => ({ row: row.line, message: row.issues.filter(issue => issue.level === "error").map(issue => issue.message).join("; ") })) }),
       });
       const payload = await response.json();
       if (!response.ok || !payload.success) throw new Error(payload.message ?? "Import failed.");
@@ -103,10 +109,11 @@ export default function InspectionImport({ knownAssetIds, onImported }: Props) {
     }
     setSavingManual(true);
     try {
-      const response = await fetch("/api/pipeline-inspections", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileName: "Manual inspection entry", records: [{ assetId: manual.assetId, inspectionDate: manual.inspectionDate, method: manual.method, thicknessMm, pressureBar, inspector: manual.inspector.trim(), remarks: manual.remarks }] }) });
+      const response = await fetch("/api/pipeline-inspections", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileName: "Manual inspection entry", uploadedBy, records: [{ assetId: manual.assetId, inspectionDate: manual.inspectionDate, method: manual.method, thicknessMm, pressureBar, inspector: manual.inspector.trim(), remarks: manual.remarks }] }) });
       const payload = await response.json();
       if (!response.ok || !payload.success || !payload.imported) throw new Error(payload.errors?.[0]?.message ?? payload.message ?? "Unable to save inspection.");
       await refreshImported(); setImportedError(""); setManual({ assetId: "", inspectionDate: "", method: "UT", thicknessMm: "", pressureBar: "", inspector: "", remarks: "" });
+      onImported?.(1, [{ assetId: manual.assetId, inspectionDate: manual.inspectionDate, method: manual.method, thicknessMm, pressureBar, inspector: manual.inspector.trim(), remarks: manual.remarks }]);
     } catch (error) { setImportedError(error instanceof Error ? error.message : "Unable to save inspection."); }
     finally { setSavingManual(false); }
   };
@@ -142,8 +149,8 @@ export default function InspectionImport({ knownAssetIds, onImported }: Props) {
       </section>
 
       <section className="panel form-panel">
-        <div className="panel-heading"><div><div className="panel-kicker">MANUAL RECORD</div><h2>Add an inspection without CSV</h2><p>Required fields are checked again by the server before saving.</p></div></div>
-        <form className="form-grid" onSubmit={saveManual}>
+        <div className="panel-heading"><div><div className="panel-kicker">MANUAL RECORD</div><h2>Add an inspection without CSV</h2><p>Required fields are checked again by the server before saving.</p></div><button className="button button-outline" type="button" onClick={() => setShowManual(value => !value)}>{showManual ? "Close" : "New record"}</button></div>
+        {showManual && <form className="form-grid" onSubmit={saveManual}>
           <label className="field">Asset<select required value={manual.assetId} onChange={e => setManual({ ...manual, assetId: e.target.value })}><option value="">Select a pipeline asset</option>{knownAssetIds.filter(id => id.startsWith("PHM-PL-")).map(id => <option key={id}>{id}</option>)}</select></label>
           <label className="field">Inspection date<input type="date" required value={manual.inspectionDate} onChange={e => setManual({ ...manual, inspectionDate: e.target.value })} /></label>
           <label className="field">Method<select value={manual.method} onChange={e => setManual({ ...manual, method: e.target.value })}>{["UT", "MFL", "ILI", "RT", "VISUAL"].map(method => <option key={method}>{method}</option>)}</select></label>
@@ -152,8 +159,10 @@ export default function InspectionImport({ knownAssetIds, onImported }: Props) {
           <label className="field">Inspector<input maxLength={120} required value={manual.inspector} onChange={e => setManual({ ...manual, inspector: e.target.value })} /></label>
           <label className="field">Remarks<input maxLength={2000} value={manual.remarks} onChange={e => setManual({ ...manual, remarks: e.target.value })} /></label>
           <div className="form-actions"><button className="button button-primary" disabled={savingManual}><Plus size={15} />{savingManual ? "Saving…" : "Save inspection"}</button></div>
-        </form>
+        </form>}
       </section>
+
+      <label className="field">Uploaded by (audit label)<input maxLength={120} value={uploadedBy} onChange={e => setUploadedBy(e.target.value)} placeholder="Enter your name" /></label>
 
       {result && result.rows.length > 0 && (
         <section className="panel table-panel">
@@ -234,7 +243,7 @@ export default function InspectionImport({ knownAssetIds, onImported }: Props) {
           </div>
         </section>
       )}
-      <section className="panel table-panel"><div className="panel-heading"><div><div className="panel-kicker">IMPORT AUDIT</div><h2>Recent import history</h2><p>Most recent 100 import attempts, including row level failures and duplicates.</p></div></div><div className="table-scroll"><table><thead><tr><th>TIME</th><th>FILE</th><th>UPLOADED BY</th><th>ROWS</th><th>IMPORTED</th><th>FAILED</th><th>DUPLICATES</th><th>FIRST ERROR</th></tr></thead><tbody>{history.map(item => <tr key={item.id}><td>{new Date(item.createdAt).toLocaleString()}</td><td>{item.fileName}</td><td>{item.uploadedBy}</td><td>{item.totalRows}</td><td>{item.imported}</td><td>{item.failed}</td><td>{item.duplicates}</td><td>{item.errors?.[0] ? `Row ${item.errors[0].row}: ${item.errors[0].message}` : "—"}</td></tr>)}</tbody></table>{!history.length && !importedLoading && <div className="empty-state">No import attempts recorded yet. Apply migration 004 to enable history.</div>}</div></section>
+      <section className="panel table-panel"><div className="panel-heading"><div><div className="panel-kicker">IMPORT AUDIT</div><h2>Recent import history</h2><p>Most recent 100 import attempts, including row level failures and duplicates.</p></div></div><div className="table-scroll"><table><thead><tr><th>TIME</th><th>TYPE</th><th>FILE</th><th>UPLOADED BY</th><th>ROWS</th><th>IMPORTED</th><th>FAILED</th><th>DUPLICATES</th><th>ERRORS</th></tr></thead><tbody>{history.map(item => <tr key={item.id}><td>{new Date(item.createdAt).toLocaleString()}</td><td>{item.dataType}</td><td>{item.fileName}</td><td>{item.uploadedBy}</td><td>{item.totalRows}</td><td>{item.imported}</td><td>{item.failed}</td><td>{item.duplicates}</td><td>{item.errors?.length ? item.errors.map(issue => `Row ${issue.row}: ${issue.message}`).join(" · ") : "—"}</td></tr>)}</tbody></table>{!history.length && !importedLoading && <div className="empty-state">No import attempts recorded yet. Apply migrations 004 and 005 to enable history.</div>}</div></section>
     </div>
   );
 }
