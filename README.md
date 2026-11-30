@@ -183,6 +183,18 @@ US-02 introduces **no additional database migration, database column, or Vercel 
 3. The initial administrator can create user accounts and assign `admin`, `inspector`, or `viewer` roles from **User management**. No manual SQL role updates are required for subsequent accounts.
 4. Review role assignments with the system owner before granting operational permissions. Only assign `admin` to trusted administrators.
 
+
+### US-19 in-app notifications
+
+The workspace notification bell displays each signed-in user's latest notifications and unread count. Notification records are stored in Neon and scoped to the authenticated user.
+
+- **Overdue alerts:** the notification feed creates an idempotent alert for each overdue, still-open work program and delivers it to active Admin and Inspector accounts.
+- **Assignments:** when a work program is created or its PIC changes, an assignment notification is created only when the PIC exactly matches the name or email of an active Admin or Inspector account (case-insensitive). Arbitrary team names are not guessed or mapped to users.
+- **Read state:** users can open an individual notification or mark all their notifications as read. The API always filters updates by the authenticated user's ID.
+- **Detail links:** notification links navigate to the related work program. The notification feed refreshes on opening and polls periodically while the application is open.
+
+US-19 adds `database/migrations/008_in_app_notifications.sql`. Apply it after the work-program migration 007 on the same Neon branch. No additional Vercel environment variable is required; the application continues to use `DATABASE_URL` and `AUTH_SECRET`. See [the US-19 database and Vercel owner checklist](docs/US19_DATABASE_VERCEL_OWNER_CHECKLIST.md) for migration and smoke-test steps.
+
 ## Verification
 
 ```bash

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requirePermission } from "../../lib/auth";
 import { getSql } from "../../lib/db";
 import { parseWorkProgramInput } from "../../lib/work-program-validation";
+import { workProgramNotificationHref } from "../../lib/notification-validation";
 
 export const dynamic = "force-dynamic";
 
@@ -88,7 +89,39 @@ export async function POST(request: NextRequest) {
       )
       RETURNING id::text AS id
     `;
-    return NextResponse.json({ success: true, id: rows[0].id }, { status: 201 });
+    const programId = String(rows[0].id);
+    const href = workProgramNotificationHref(programId);
+    if (href) {
+      try {
+        await sql`
+          INSERT INTO user_notifications (
+            user_id, kind, title, message, href, related_type, related_id, event_key
+          )
+          SELECT
+            u.id,
+            'assignment',
+            'New work program assigned to you',
+            'A corrective follow-up for asset ' || ${input.assetId} || ' has been assigned to you.',
+            ${href},
+            'work_program',
+            ${programId},
+            'work-program-assignment-' || ${programId}
+          FROM users u
+          WHERE u.is_active = TRUE
+            AND u.role IN ('admin', 'inspector')
+            AND u.id <> ${authorization.user.id}::uuid
+            AND (
+              LOWER(u.name) = LOWER(${input.pic})
+              OR LOWER(u.email) = LOWER(${input.pic})
+            )
+          ON CONFLICT (user_id, event_key) DO NOTHING
+        `;
+      } catch (notificationError) {
+        // A missing/unavailable notification table must not discard a valid work program.
+        console.error("Could not create work-program assignment notification:", notificationError);
+      }
+    }
+    return NextResponse.json({ success: true, id: programId }, { status: 201 });
   } catch (error) {
     console.error("Failed to create work program:", error);
     if (isMissingWorkProgramSchema(error)) return schemaRequiredResponse();

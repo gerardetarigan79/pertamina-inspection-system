@@ -48,6 +48,8 @@ type Props = {
   assetsError: string;
   canManage: boolean;
   notify: (message: string) => void;
+  openProgramId?: string | null;
+  onOpenProgramHandled?: () => void;
 };
 
 const STATUSES: WorkProgramStatus[] = ["Planned", "In Progress", "Completed", "On Hold", "Cancelled"];
@@ -80,7 +82,7 @@ function statusClass(status: WorkProgramStatus): string {
 }
 
 export default function WorkProgramsView({
-  assets, assetsLoading, assetsError, canManage, notify,
+  assets, assetsLoading, assetsError, canManage, notify, openProgramId = null, onOpenProgramHandled = () => {},
 }: Props) {
   const [programs, setPrograms] = useState<WorkProgram[]>([]);
   const [loading, setLoading] = useState(true);
@@ -142,7 +144,7 @@ export default function WorkProgramsView({
     setDialogOpen(true);
   }
 
-  function beginEdit(item: WorkProgram) {
+  const beginEdit = useCallback((item: WorkProgram) => {
     setEditingId(item.id);
     setDraft({
       assetId: item.assetId,
@@ -155,7 +157,14 @@ export default function WorkProgramsView({
     });
     setFormError("");
     setDialogOpen(true);
-  }
+  }, []);
+
+  useEffect(() => {
+    if (!openProgramId || loading || loadError) return;
+    const target = programs.find(item => item.id === openProgramId);
+    if (target && canManage) beginEdit(target);
+    onOpenProgramHandled();
+  }, [openProgramId, loading, loadError, programs, canManage, onOpenProgramHandled, beginEdit]);
 
   function updateDraft<K extends keyof Draft>(key: K, value: Draft[K]) {
     setDraft(current => ({ ...current, [key]: value }));
