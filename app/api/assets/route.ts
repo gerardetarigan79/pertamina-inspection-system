@@ -2,17 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { requirePermission } from "../../lib/auth";
 import { getSql } from "../../lib/db";
 import { parseAssetChangeInput } from "../../lib/asset-validation";
+import { isMissingAuditSchema } from "../../lib/audit-errors";
 
 export const dynamic = "force-dynamic";
 
 const DEPARTMENTS = ["Pipeline", "Surface Facility"] as const;
-
-function isMissingAuditSchema(error: unknown): boolean {
-  if (!error || typeof error !== "object") return false;
-  const value = error as { code?: unknown; message?: unknown };
-  return value.code === "42P01" || value.code === "42703" ||
-    (typeof value.message === "string" && /data_change_history|asset_uid/i.test(value.message));
-}
 
 
 export async function GET(request: NextRequest) {
