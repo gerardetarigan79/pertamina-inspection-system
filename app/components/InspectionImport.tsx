@@ -16,6 +16,7 @@ type StoredPipelineInspection = {
 type Props = {
   knownAssetIds: string[]; // from the asset register
   onImported?: (count: number, records: CleanRecord[]) => void;
+  canImport?: boolean;
 };
 type ImportHistory = { id: string; dataType: string; fileName: string; uploadedBy: string; totalRows: number; imported: number; failed: number; duplicates: number; createdAt: string; errors: { row: number; message: string }[] };
 
@@ -25,7 +26,7 @@ const PILL: Record<RowStatus, { cls: string; label: string }> = {
   error: { cls: "critical", label: "Error" },
 };
 
-export default function InspectionImport({ knownAssetIds, onImported }: Props) {
+export default function InspectionImport({ knownAssetIds, onImported, canImport = false }: Props) {
   const [fileName, setFileName] = useState("");
   const [fileText, setFileText] = useState("");
   const [result, setResult] = useState<ParseResult | null>(null);
@@ -45,11 +46,13 @@ export default function InspectionImport({ knownAssetIds, onImported }: Props) {
     if (!response.ok || !payload.success || !Array.isArray(payload.records)) throw new Error(payload.message ?? "Unable to load pipeline inspections from Neon.");
     const records = payload.records as StoredPipelineInspection[];
     setImported(records.map((r) => ({ assetId: r.assetId, inspectionDate: r.date, method: r.method, thicknessMm: Number(r.thicknessMm), pressureBar: r.pressureBar == null ? null : Number(r.pressureBar), inspector: r.inspector, remarks: r.remarks ?? "" })));
-    const historyResponse = await fetch("/api/import-history", { cache: "no-store" });
-    const historyPayload = await historyResponse.json();
-    if (!historyResponse.ok || !historyPayload.success) throw new Error(historyPayload.message ?? "Unable to load import history.");
-    setHistory(historyPayload.records as ImportHistory[]);
-  }, []);
+    if (canImport) {
+      const historyResponse = await fetch("/api/import-history", { cache: "no-store" });
+      const historyPayload = await historyResponse.json();
+      if (!historyResponse.ok || !historyPayload.success) throw new Error(historyPayload.message ?? "Unable to load import history.");
+      setHistory(historyPayload.records as ImportHistory[]);
+    }
+  }, [canImport]);
 
   useEffect(() => {
     void refreshImported()
@@ -119,7 +122,7 @@ export default function InspectionImport({ knownAssetIds, onImported }: Props) {
 
   return (
     <div className="import-wrap">
-      <section className="panel">
+      {canImport ? <section className="panel">
         <div className="panel-heading">
           <div>
             <div className="panel-kicker">PIPELINE INSPECTION</div>
@@ -145,9 +148,17 @@ export default function InspectionImport({ knownAssetIds, onImported }: Props) {
         {result?.fileErrors.map(msg => <div className="import-error" key={msg}>{msg}</div>)}
         {importedLoading && <div className="empty-state">Loading previously stored pipeline inspections from Neon…</div>}
         {importedError && <div className="sync-error" role="alert">{importedError}</div>}
-      </section>
+      </section> : <section className="panel">
+        <div className="panel-heading">
+          <div><div className="panel-kicker">PIPELINE INSPECTION</div><h2>Pipeline inspection records</h2>
+            <p>Your role allows you to view these records but not import or change them.</p>
+          </div>
+        </div>
+        {importedLoading && <div className="empty-state">Loading pipeline inspections from Neon…</div>}
+        {importedError && <div className="sync-error" role="alert">{importedError}</div>}
+      </section>}
 
-      <section className="panel form-panel">
+      {canImport && <section className="panel form-panel">
         <div className="panel-heading"><div><div className="panel-kicker">MANUAL RECORD</div><h2>Add an inspection without CSV</h2><p>Required fields are checked again by the server before saving.</p></div><button className="button button-outline" type="button" onClick={() => setShowManual(value => !value)}>{showManual ? "Close" : "New record"}</button></div>
         {showManual && <form className="form-grid" onSubmit={saveManual}>
           <label className="field">Asset<select required value={manual.assetId} onChange={e => setManual({ ...manual, assetId: e.target.value })}><option value="">Select a pipeline asset</option>{knownAssetIds.filter(id => id.startsWith("PHM-PL-")).map(id => <option key={id}>{id}</option>)}</select></label>
@@ -159,9 +170,9 @@ export default function InspectionImport({ knownAssetIds, onImported }: Props) {
           <label className="field">Remarks<input maxLength={2000} value={manual.remarks} onChange={e => setManual({ ...manual, remarks: e.target.value })} /></label>
           <div className="form-actions"><button className="button button-primary" disabled={savingManual}><Plus size={15} />{savingManual ? "Saving…" : "Save inspection"}</button></div>
         </form>}
-      </section>
+      </section>}
 
-      {result && result.rows.length > 0 && (
+      {canImport && result && result.rows.length > 0 && (
         <section className="panel table-panel">
           <div className="panel-heading table-heading">
             <div>
@@ -213,6 +224,10 @@ export default function InspectionImport({ knownAssetIds, onImported }: Props) {
         </section>
       )}
 
+      {!canImport && !importedLoading && !importedError && imported.length === 0 && (
+        <section className="panel"><div className="empty-state">No pipeline inspection records are currently available.</div></section>
+      )}
+
       {imported.length > 0 && (
         <section className="panel table-panel">
           <div className="panel-heading table-heading">
@@ -240,7 +255,7 @@ export default function InspectionImport({ knownAssetIds, onImported }: Props) {
           </div>
         </section>
       )}
-      <section className="panel table-panel"><div className="panel-heading"><div><div className="panel-kicker">IMPORT AUDIT</div><h2>Recent import history</h2><p>Most recent 100 import attempts, including row level failures and duplicates.</p></div></div><div className="table-scroll"><table><thead><tr><th>TIME</th><th>TYPE</th><th>FILE</th><th>UPLOADED BY</th><th>ROWS</th><th>IMPORTED</th><th>FAILED</th><th>DUPLICATES</th><th>ERRORS</th></tr></thead><tbody>{history.map(item => <tr key={item.id}><td>{new Date(item.createdAt).toLocaleString()}</td><td>{item.dataType}</td><td>{item.fileName}</td><td>{item.uploadedBy}</td><td>{item.totalRows}</td><td>{item.imported}</td><td>{item.failed}</td><td>{item.duplicates}</td><td>{item.errors?.length ? item.errors.map(issue => `Row ${issue.row}: ${issue.message}`).join(" · ") : "—"}</td></tr>)}</tbody></table>{!history.length && !importedLoading && <div className="empty-state">No import attempts recorded yet. Apply migrations 005 and 006 to enable history.</div>}</div></section>
+      {canImport && <section className="panel table-panel"><div className="panel-heading"><div><div className="panel-kicker">IMPORT AUDIT</div><h2>Recent import history</h2><p>Most recent 100 import attempts, including row level failures and duplicates.</p></div></div><div className="table-scroll"><table><thead><tr><th>TIME</th><th>TYPE</th><th>FILE</th><th>UPLOADED BY</th><th>ROWS</th><th>IMPORTED</th><th>FAILED</th><th>DUPLICATES</th><th>ERRORS</th></tr></thead><tbody>{history.map(item => <tr key={item.id}><td>{new Date(item.createdAt).toLocaleString()}</td><td>{item.dataType}</td><td>{item.fileName}</td><td>{item.uploadedBy}</td><td>{item.totalRows}</td><td>{item.imported}</td><td>{item.failed}</td><td>{item.duplicates}</td><td>{item.errors?.length ? item.errors.map(issue => `Row ${issue.row}: ${issue.message}`).join(" · ") : "—"}</td></tr>)}</tbody></table>{!history.length && !importedLoading && <div className="empty-state">No import attempts recorded yet. Apply migrations 006 and 007 to enable history.</div>}</div></section>}
     </div>
   );
 }

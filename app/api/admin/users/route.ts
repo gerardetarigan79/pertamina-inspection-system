@@ -12,9 +12,17 @@ export async function GET(request: Request) {
   if (!auth.authorized) return auth.response;
   try {
     const sql = neon(getDatabaseUrl());
-    const users = await sql`SELECT id::text AS id, name, email, role, is_active AS "isActive",
-      must_change_password AS "mustChangePassword", created_at AS "createdAt"
-      FROM users ORDER BY created_at DESC, name`;
+    const users = await sql`
+      SELECT u.id::text AS id, u.name, u.email, u.role,
+             u.is_active AS "isActive",
+             u.must_change_password AS "mustChangePassword",
+             u.created_at AS "createdAt",
+             u.updated_at AS "updatedAt",
+             updater.name AS "updatedBy"
+      FROM users u
+      LEFT JOIN users updater ON updater.id = u.updated_by
+      ORDER BY u.created_at DESC, u.name
+    `;
     return NextResponse.json({ success: true, users });
   } catch (error) {
     console.error("List users failed:", error);

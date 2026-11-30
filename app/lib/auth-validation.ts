@@ -13,19 +13,23 @@ export function parseLoginInput(value: unknown): { email: string; password: stri
 export function parseCreateUserInput(value: unknown): { name:string; email:string; role:Role; temporaryPassword:string; mustChangePassword:boolean } | null {
   if (!value || typeof value !== "object") return null;
   const body = value as Record<string, unknown>;
+  const allowedKeys = new Set(["name", "email", "role", "temporaryPassword", "mustChangePassword"]);
+  if (Object.keys(body).some(key => !allowedKeys.has(key))) return null;
   if (typeof body.name !== "string" || typeof body.email !== "string" ||
       typeof body.role !== "string" || typeof body.temporaryPassword !== "string") return null;
   const name = body.name.trim(), email = body.email.trim().toLowerCase(), temporaryPassword = body.temporaryPassword;
   if (name.length < 2 || name.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
       email.length > 254 || !isRole(body.role) || temporaryPassword.length < 12 ||
       Buffer.byteLength(temporaryPassword, "utf8") > 72) return null;
-  if (body.mustChangePassword !== undefined && typeof body.mustChangePassword !== "boolean") return null;
-  return { name, email, role: body.role, temporaryPassword, mustChangePassword: body.mustChangePassword !== false };
+  if (body.mustChangePassword !== undefined && body.mustChangePassword !== true) return null;
+  return { name, email, role: body.role, temporaryPassword, mustChangePassword: true };
 }
 
 export function parseUpdateUserInput(value: unknown): { role?:Role; isActive?:boolean } | null {
   if (!value || typeof value !== "object") return null;
   const body = value as Record<string, unknown>;
+  const allowedKeys = new Set(["role", "isActive"]);
+  if (Object.keys(body).some(key => !allowedKeys.has(key))) return null;
   const hasRole = Object.hasOwn(body, "role"), hasActive = Object.hasOwn(body, "isActive");
   if ((!hasRole && !hasActive) || (hasRole && !isRole(body.role)) ||
       (hasActive && typeof body.isActive !== "boolean")) return null;

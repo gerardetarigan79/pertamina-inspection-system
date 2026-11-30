@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
       history = saved[0] as { id: string; createdAt: string };
     } catch (error) {
       console.error("Inspection rows saved, but import history could not be written:", error);
-      historyWarning = "Inspection rows were processed, but audit history was not saved. Apply database migrations 005 and 006.";
+      historyWarning = "Inspection rows were processed, but audit history was not saved. Apply database migrations 006 and 007.";
     }
     return NextResponse.json({ success: true, imported, failed, duplicates, errors, history, historyWarning }, { status: 201 });
   } catch (error) {

@@ -100,11 +100,11 @@ export async function POST(request: NextRequest) {
       historyId = history[0]?.id ?? null;
     } catch (cause) {
       console.error("Monitoring rows saved, but import history could not be written:", cause);
-      historyWarning = "Monitoring rows were processed, but audit history was not saved. Apply migrations 005 and 006.";
+      historyWarning = "Monitoring rows were processed, but audit history was not saved. Apply migrations 006 and 007.";
     }
     return NextResponse.json({ success: true, imported, failed, duplicates, errors, historyId, historyWarning }, { status: 201 });
   } catch (error) {
     console.error("Failed to import corrosion monitoring CSV:", error);
-    return NextResponse.json({ success: false, message: "Failed to import monitoring rows. Check database migrations 005 and 006 and the Neon connection." }, { status: 500 });
+    return NextResponse.json({ success: false, message: "Failed to import monitoring rows. Check database migrations 006 and 007 and the Neon connection." }, { status: 500 });
   }
 }

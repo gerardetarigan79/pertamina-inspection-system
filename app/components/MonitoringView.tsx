@@ -35,7 +35,7 @@ function Field({ label, error, hint, children, htmlFor, required }: { label: str
   );
 }
 
-export default function MonitoringView({ assets, department, notify }: { assets: RegisteredAsset[]; department: string; notify: (m: string) => void }) {
+export default function MonitoringView({ assets, department, notify, canWrite = false }: { assets: RegisteredAsset[]; department: string; notify: (m: string) => void; canWrite?: boolean }) {
   const { records, ready, error: monitoringError, add, remove } = useMonitoringStore();
   const insp = useInspectionSource(notify);
   const uid = useId().replace(/:/g, "");
@@ -68,6 +68,7 @@ export default function MonitoringView({ assets, department, notify }: { assets:
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canWrite) return;
     setSubmitted(true);
     const found = validate(form, records, assets);
     if (Object.keys(found).length) {
@@ -140,7 +141,7 @@ export default function MonitoringView({ assets, department, notify }: { assets:
 
   return (
     <>
-      <section className="panel form-panel">
+      {canWrite && <section className="panel form-panel">
         <div className="panel-heading">
           <div><div className="panel-kicker">NEW READING</div><h2>Log a corrosion monitoring reading</h2><p>Coupon weights and inhibitor injection in one validated form, replacing the standalone Excel entry (US-08)</p></div>
           <span className="source-count">REQUIRED *</span>
@@ -208,7 +209,8 @@ export default function MonitoringView({ assets, department, notify }: { assets:
             <button type="submit" className="button button-primary" disabled={saving || !assets.length || !ready || Boolean(monitoringError)}><Plus size={16} /> {saving ? "Saving…" : "Save record"}</button>
           </div>
         </form>
-      </section>
+      </section>}
+      {!canWrite && <section className="panel"><p className="page-subtitle">Read-only access: your role can view monitoring data but cannot create or delete readings.</p></section>}
 
       <div className="metric-grid">
         <div className="metric-card"><div className="metric-top"><span>Monitoring records</span><span className="metric-icon blue"><Database size={18} /></span></div><div className="metric-value">{scoped.length}</div><div className="metric-change">{scoped.filter(r => r.source === "Form").length} added through the form</div></div>
@@ -251,7 +253,7 @@ export default function MonitoringView({ assets, department, notify }: { assets:
               </div>
             </div>
           </>
-        ) : <div className="empty-state">{ready ? "No monitoring readings for this department. Log one with the form above." : "Loading…"}</div>}
+        ) : <div className="empty-state">{ready ? "No monitoring readings for this department." : "Loading…"}</div>}
       </section>
 
       <section className="panel table-panel">
@@ -262,7 +264,7 @@ export default function MonitoringView({ assets, department, notify }: { assets:
         </div>
         <div className="table-scroll">
           <table>
-            <thead><tr><th>DATE</th><th>ASSET / ASSET ID</th><th>COUPON</th><th className="num-h">INITIAL (G)</th><th className="num-h">RETRIEVED (G)</th><th className="num-h">EXPOSURE (D)</th><th className="num-h">LOSS (MG)</th><th className="num-h">LOSS RATE (MG/DAY)</th><th>INHIBITOR</th><th className="num-h">INJECTED (L)</th><th className="num-h">INJ. RATE (L/DAY)</th><th>SOURCE</th><th /></tr></thead>
+            <thead><tr><th>DATE</th><th>ASSET / ASSET ID</th><th>COUPON</th><th className="num-h">INITIAL (G)</th><th className="num-h">RETRIEVED (G)</th><th className="num-h">EXPOSURE (D)</th><th className="num-h">LOSS (MG)</th><th className="num-h">LOSS RATE (MG/DAY)</th><th>INHIBITOR</th><th className="num-h">INJECTED (L)</th><th className="num-h">INJ. RATE (L/DAY)</th><th>SOURCE</th>{canWrite && <th>ACTIONS</th>}</tr></thead>
             <tbody>
               {visible.map(r => { const a = getAsset(assets, r.assetId); return (
                 <tr key={r.id}>
@@ -273,14 +275,14 @@ export default function MonitoringView({ assets, department, notify }: { assets:
                   <td className="numeric">{fmt(weightLossMg(r), 1)}</td><td className="numeric strong-cell">{fmt(lossRateMgPerDay(r), 2)}</td>
                   <td>{r.inhibitor || "—"}</td><td className="numeric">{fmt(r.injectedL, 1)}</td><td className="numeric">{fmt(r.injectionRateLpd, 1)}</td>
                   <td><span className={`discipline-tag ${r.source === "Form" ? "tag-new" : ""}`}>{r.source}</span></td>
-                  <td className="row-actions">
+                  {canWrite && <td className="row-actions">
                     {confirmId === r.id ? (
                       <>
                         <button className="mini-button danger" onClick={async () => { try { await remove(r.id); setConfirmId(null); notify(`Deleted the reading for ${r.assetId} on ${formatDate(r.date)}.`); } catch (error) { notify(error instanceof Error ? error.message : "Unable to delete monitoring record."); } }}><Check size={13} /> Delete</button>
                         <button className="mini-button" onClick={() => setConfirmId(null)}>Cancel</button>
                       </>
                     ) : <button className="row-more" onClick={() => setConfirmId(r.id)} aria-label={`Delete reading for ${r.assetId} on ${formatDate(r.date)}`}><Trash2 size={15} /></button>}
-                  </td>
+                  </td>}
                 </tr>); })}
             </tbody>
           </table>
