@@ -76,6 +76,21 @@ For later accounts, use **User management** in the application. Do not ask users
 - Temporary passwords must be changed at first sign-in.
 - Page access is enforced by Next.js middleware, and data APIs independently enforce permissions. UI visibility is not relied on as the security boundary.
 
+### US-03 account management
+
+Administrators manage user accounts at **User management**:
+
+- **Add account:** provide a name, email, role (`admin`, `inspector`, or `viewer`), and a temporary password. The temporary password is bcrypt-hashed and the new user must change it on first sign-in.
+- **Edit role:** administrators can change an active user's role. The user's effective permissions are re-evaluated from the database on subsequent requests.
+- **Deactivate account:** requires an explicit confirmation. The API marks the account inactive and revokes all existing sessions so it cannot continue using the application.
+- **Reactivate account:** an administrator can re-enable an inactive account; the user must sign in again.
+- **Last-admin protection:** the backend serializes account updates and prevents demoting or deactivating the last active administrator. It returns HTTP 409 with code `LAST_ACTIVE_ADMIN`.
+- **Change tracking:** account records retain `created_by` and `updated_by`; the management list shows the latest update time and administrator who performed it where available.
+
+All account list/create/update endpoints require `manage_users` permission on the server. Hiding controls in the interface is not treated as authorization.
+
+US-03 uses the existing authentication tables and environment variables from PR #14. **No additional database migration or Vercel variable is required for this story.**
+
 ### US-02 page and action permission matrix
 
 | Page or action | Permission | Admin | Inspector | Viewer |
