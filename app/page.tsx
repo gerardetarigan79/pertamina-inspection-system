@@ -16,6 +16,7 @@ import InspectionImport from "./components/InspectionImport";
 import MonitoringView from "./components/MonitoringView";
 import UnifiedInsightsView from "./components/UnifiedInsightsView";
 import AssetManagement from "./components/AssetManagement";
+import WorkProgramsView from "./components/WorkProgramsView";
 import type { RegisteredAsset } from "./lib/types";
 
 type Asset = {
@@ -154,6 +155,7 @@ const [assetsError, setAssetsError] = useState("");
   />
 ) : activePage === "Production data" ? <ProductionView assets={registeredAssets} department={department} period={period} notify={notify}/>
           : activePage === "Inspection records" ? (department === "Pipeline" ? <InspectionImport knownAssetIds={assets.map(a => a.asset_id)} canImport={!!currentUser && canPerformAction(currentUser.role, "import_pipeline_inspections")} onImported={n => notify(`${n} pipeline inspection records saved to Neon.`)}/> : <InspectionView assets={registeredAssets} department={department} period={period} notify={notify}/>)          : activePage === "Corrosion monitoring" ? <MonitoringView assets={registeredAssets} department={department} canWrite={!!currentUser && canPerformAction(currentUser.role, "create_monitoring_record")} notify={notify}/>
+          : activePage === "Work programs" ? <WorkProgramsView assets={assets} assetsLoading={assetsLoading} assetsError={assetsError} canManage={!!currentUser && hasPermission(currentUser.role, "manage_work_programs")} notify={notify}/>
           : activePage === "Asset condition" ? <AssetConditionView assets={registeredAssets} assetsLoading={assetsLoading} assetsError={assetsError} department={department} period={period} notify={notify} initialCondition="All" onBack={() => setActive("Overview")}/>
           : <section className="panel placeholder-panel"><div className="placeholder-icon"><Command size={25}/></div><div className="panel-kicker">{activePage.toUpperCase()}</div><h2>{activePage} workspace</h2><p>This section is not connected to an active backend workflow yet. No sample records are generated for this view.</p><button className="button button-primary" onClick={() => setActive("Overview")}>Back to overview</button></section>}
           <footer className="footer"><span>PHM INTELLIGENCE <span className="footer-sep">/</span> INTERNAL WORKSPACE</span><span>Database-backed workspace · Neon records</span><span>v0.1.0</span></footer>
