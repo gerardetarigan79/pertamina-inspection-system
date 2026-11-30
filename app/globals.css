@@ -106,3 +106,24 @@ a.button{text-decoration:none}
 .asset-id-change-note{margin:14px 0 0;padding:10px 12px;border-radius:7px;background:#fff7e9;color:#946b2b;font-size:9px;line-height:1.55}
 .asset-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;padding-top:15px;border-top:1px solid #edf1f5}
 @media(max-width:700px){.asset-management-heading{justify-content:flex-start}.asset-dialog{padding:17px 15px}.asset-form-grid{grid-template-columns:1fr}.asset-dialog-backdrop{padding:8px}}
+
+/* US-14 data correction reasons and audit trail */
+.asset-reason-field{display:flex;flex-direction:column;gap:6px;margin-top:14px;color:#63778b;font-size:9px;font-weight:700}
+.asset-reason-field textarea{width:100%;min-height:76px;resize:vertical;padding:10px;border:1px solid #dfe6ed;border-radius:7px;background:#fff;color:#344b61;font:400 10px/1.5 'DM Sans',sans-serif;outline:0}
+.asset-reason-field textarea:focus{border-color:#3a85c5;box-shadow:0 0 0 3px #3a85c51b}
+.asset-reason-field small{font-size:8px;color:#95a2af;font-weight:400}
+.asset-history-button{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 8px;border:1px solid #dfe6ed;border-radius:5px;background:#fff;color:#58748e;font-size:9px;font-weight:700}
+.asset-history-button:hover{background:#f3f8fd;border-color:#c8dced;color:#236db7}
+.asset-history-dialog{width:min(100%,760px);max-height:min(90vh,850px);overflow-y:auto;padding:22px 24px;background:#fff;border:1px solid #e5ebf1;border-radius:13px;box-shadow:0 24px 80px #10243a40}
+.asset-history-list{display:flex;flex-direction:column;gap:12px}
+.asset-history-entry{padding:14px;border:1px solid #e9edf2;border-radius:9px;background:#fff}
+.asset-history-meta{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;color:#8291a3;font-size:9px}
+.asset-history-meta>span:last-child{display:inline-flex;align-items:center;gap:5px}
+.asset-history-type{display:inline-flex;padding:4px 8px;border-radius:12px;background:#fff5e6;color:#a97829;font-size:8px;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+.asset-history-type.created{background:#eaf7f1;color:#248a68}
+.asset-history-reason{margin:10px 0 5px;color:#34495f;font-size:11px;font-weight:600;line-height:1.5}
+.asset-history-actor{color:#8b99a8;font-size:8px}
+.asset-history-diff{display:flex;flex-direction:column;gap:6px;margin-top:12px;padding-top:10px;border-top:1px solid #eff2f5}
+.asset-history-diff-row{display:grid;grid-template-columns:155px minmax(0,1fr) 20px minmax(0,1fr);gap:8px;align-items:start;font-size:9px;overflow-wrap:anywhere}
+.asset-history-diff-row strong{color:#6e8093}.asset-history-diff-row>span{color:#99a4b0}.asset-history-diff-row>b{color:#2a795f;font-weight:700}
+@media(max-width:700px){.asset-history-dialog{padding:16px 13px}.asset-history-diff-row{grid-template-columns:105px minmax(0,1fr) 14px minmax(0,1fr);gap:5px;font-size:8px}}

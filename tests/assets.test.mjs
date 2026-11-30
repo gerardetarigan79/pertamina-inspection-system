@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseAssetInput } from "../app/lib/asset-validation.ts";
+import { parseAssetInput, parseAssetChangeInput } from "../app/lib/asset-validation.ts";
 
 const validAsset = {
   assetId: "PL-001",
@@ -81,4 +81,30 @@ test("asset payload rejects unknown properties instead of mass assigning them", 
   assert.equal(parseAssetInput({ ...validAsset, createdAt: "2026-01-01" }), null);
   assert.equal(parseAssetInput(null), null);
   assert.equal(parseAssetInput([]), null);
+});
+
+
+test("asset correction requires a meaningful reason and preserves it", () => {
+  const parsed = parseAssetChangeInput({ ...validAsset, reason: "Corrected asset details using verified register." });
+  assert.equal(parsed?.asset.assetId, "PL-001");
+  assert.equal(parsed?.reason, "Corrected asset details using verified register.");
+});
+
+test("asset correction rejects missing, short, long, and non-string reasons", () => {
+  assert.equal(parseAssetChangeInput(validAsset), null);
+  assert.equal(parseAssetChangeInput({ ...validAsset, reason: "Fix" }), null);
+  assert.equal(parseAssetChangeInput({ ...validAsset, reason: "x".repeat(1001) }), null);
+  assert.equal(parseAssetChangeInput({ ...validAsset, reason: 12345 }), null);
+  assert.equal(parseAssetChangeInput({ ...validAsset, reason: "valid reason text", extraField: true }), null);
+});
+
+test("asset correction rejects asset payloads that fail the existing asset rules", () => {
+  assert.equal(parseAssetChangeInput({ ...validAsset, department: "Other", reason: "Corrected from source data." }), null);
+  assert.equal(parseAssetChangeInput({ ...validAsset, assetId: "", reason: "Corrected from source data." }), null);
+});
+
+
+test("asset correction reason length counts Unicode characters", () => {
+  const reason = "😀".repeat(10);
+  assert.equal(parseAssetChangeInput({ ...validAsset, reason })?.reason, reason);
 });

@@ -67,3 +67,21 @@ test("asset management endpoints are admin-only", async () => {
   const result = await requirePermission(new Request("https://example.test/api/assets"), "manage_assets", async () => admin);
   assert.equal(result.authorized, true);
 });
+
+
+test("asset history can be read by authenticated workspace roles", async () => {
+  for (const user of [viewer, inspector, admin]) {
+    const result = await requirePermission(new Request("https://example.test/api/assets/PL-001/history"), "read_workspace", async () => user);
+    assert.equal(result.authorized, true);
+  }
+});
+
+test("asset correction remains restricted to administrators", async () => {
+  for (const user of [viewer, inspector]) {
+    const result = await requirePermission(new Request("https://example.test/api/assets/PL-001"), "manage_assets", async () => user);
+    assert.equal(result.authorized, false);
+    if (!result.authorized) assert.equal(result.response.status, 403);
+  }
+  const result = await requirePermission(new Request("https://example.test/api/assets/PL-001"), "manage_assets", async () => admin);
+  assert.equal(result.authorized, true);
+});
