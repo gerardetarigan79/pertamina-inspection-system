@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requirePermission } from "../../../../lib/auth";
 import { getSql } from "../../../../lib/db";
+import { isMissingAuditSchema } from "../../../../lib/audit-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -52,9 +53,15 @@ export async function GET(
     });
   } catch (error) {
     console.error("Failed to retrieve asset change history:", error);
+    if (isMissingAuditSchema(error)) {
+      return NextResponse.json({
+        success: false,
+        message: "Unable to load change history. Ask the database owner to apply migration 006_data_change_history.sql.",
+      }, { status: 409 });
+    }
     return NextResponse.json({
       success: false,
-      message: "Unable to load change history. Ask the database owner to apply migration 006_data_change_history.sql.",
-    }, { status: 409 });
+      message: "Unable to load change history because of a database error. Check the database connection and server logs.",
+    }, { status: 500 });
   }
 }
