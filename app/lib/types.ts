@@ -7,6 +7,7 @@ export type RegisteredAsset = {
   department: string;
   type: string;
   materialType?: string | null;
+  nominalThickness?: number | null;
 };
 
 /** Production operating parameters, one record per asset_id per day (US-02). */

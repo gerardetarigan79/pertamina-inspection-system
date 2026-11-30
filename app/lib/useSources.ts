@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { normalizeInspection, normalizeProduction } from "./normalize";
 import type { InspectionRecord, ProductionRecord, SyncResult } from "./types";
 
 type SourceState<T> = { records: T[]; result: SyncResult | null };
 
-function useDatabaseSource<T>(endpoint: string, label: string, notify: (message: string) => void) {
+function useDatabaseSource<T>(endpoint: string, label: string, notify: (message: string) => void, normalize: (record: T) => T) {
   const [state, setState] = useState<SourceState<T>>({ records: [], result: null });
   const [ready, setReady] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -22,7 +23,8 @@ function useDatabaseSource<T>(endpoint: string, label: string, notify: (message:
       if (!response.ok || !payload.success || !Array.isArray(payload.records)) {
         throw new Error(payload.message ?? `Unable to load ${label.toLowerCase()} from Neon.`);
       }
-      setState({ records: payload.records as T[], result: null });
+      // Neon returns NUMERIC columns as strings; convert them once, here.
+      setState({ records: (payload.records as T[]).map(normalize), result: null });
       if (!silent) notifyRef.current(`${label}: loaded ${payload.records.length} records from Neon.`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : `Unable to load ${label.toLowerCase()}.`);
@@ -38,7 +40,7 @@ function useDatabaseSource<T>(endpoint: string, label: string, notify: (message:
 }
 
 export const useProductionSource = (notify: (message: string) => void) =>
-  useDatabaseSource<ProductionRecord>("/api/production", "Production data", notify);
+  useDatabaseSource<ProductionRecord>("/api/production", "Production data", notify, normalizeProduction);
 
 export const useInspectionSource = (notify: (message: string) => void) =>
-  useDatabaseSource<InspectionRecord>("/api/inspections", "Inspection records", notify);
+  useDatabaseSource<InspectionRecord>("/api/inspections", "Inspection records", notify, normalizeInspection);

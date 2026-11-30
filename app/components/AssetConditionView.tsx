@@ -6,7 +6,8 @@ import { CONDITIONS, CONDITION_RULE, SEVERITY, buildAssetConditions, type Condit
 import { formatDate, periodStart } from "../lib/dates";
 import type { RegisteredAsset } from "../lib/types";
 import { PARAMS, type ParamKey } from "../lib/params";
-import { useInspectionSource, useProductionSource } from "../lib/useSources";
+import { useProductionSource } from "../lib/useSources";
+import { useAllInspections } from "../lib/useAllInspections";
 import LineChart from "./LineChart";
 
 const fmt = (n: number, d: number) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -17,21 +18,22 @@ function Pill({ condition }: { condition: Condition }) {
   return <span className={`status-pill cond-pill ${pillClass(condition)}`}><i />{condition}</span>;
 }
 
-type Props = { assets: RegisteredAsset[]; assetsLoading: boolean; assetsError: string; department: string; period: string; notify: (m: string) => void; initialCondition: string; onBack: () => void };
+type Props = { assets: RegisteredAsset[]; assetsLoading: boolean; assetsError: string; department: string; period: string; notify: (m: string) => void; initialCondition: string; onBack: () => void; onOpenAsset: (assetId: string) => void };
 
-export default function AssetConditionView({ assets: registeredAssets, assetsLoading, assetsError, department, period, notify, initialCondition, onBack }: Props) {
-  const insp = useInspectionSource(notify);
+export default function AssetConditionView({ assets: registeredAssets, assetsLoading, assetsError, department, period, notify, initialCondition, onBack, onOpenAsset }: Props) {
+  const lookup = useMemo(() => registeredAssets.map(a => ({ id: a.id, nominalThickness: a.nominalThickness ?? null })), [registeredAssets]);
+  const insp = useAllInspections(lookup);
   const prod = useProductionSource(notify);
   const [filter, setFilter] = useState<string>(initialCondition);
   const [pick, setPick] = useState("");
   const [param, setParam] = useState<ParamKey>("pressure");
 
-  const loading = assetsLoading || !insp.ready || !prod.ready || insp.syncing || prod.syncing;
+  const loading = assetsLoading || !insp.ready || !prod.ready || prod.syncing;
   const sourceError = insp.error || prod.error;
 
   const assets = useMemo(
-    () => buildAssetConditions(insp.state.records, registeredAssets).filter(a => department === "All departments" || a.asset.department === department),
-    [insp.state.records, registeredAssets, department],
+    () => buildAssetConditions(insp.records, registeredAssets).filter(a => department === "All departments" || a.asset.department === department),
+    [insp.records, registeredAssets, department],
   );
   const counts = useMemo(() => {
     const c: Record<string, number> = {};
@@ -73,7 +75,7 @@ export default function AssetConditionView({ assets: registeredAssets, assetsLoa
         <div>
           <strong>Condition screening logic (provisional; requires engineering approval)</strong>
           <span>
-            Worst wall loss at the latest available inspection: Healthy &lt; {CONDITION_RULE.monitoring}% · Monitoring {CONDITION_RULE.monitoring}–{CONDITION_RULE.attention}% · Attention {CONDITION_RULE.attention}–{CONDITION_RULE.critical}% · Critical ≥ {CONDITION_RULE.critical}%. These thresholds are provisional and require engineering approval. This view uses the {registeredAssets.length} assets currently returned by Neon. Pipeline inspection records are not included in the SAP inspection endpoint.
+            Worst wall loss at the latest available inspection: Healthy &lt; {CONDITION_RULE.monitoring}% · Monitoring {CONDITION_RULE.monitoring}–{CONDITION_RULE.attention}% · Attention {CONDITION_RULE.attention}–{CONDITION_RULE.critical}% · Critical ≥ {CONDITION_RULE.critical}%. These thresholds are provisional and require engineering approval. This view uses the {registeredAssets.length} assets returned by Neon, including imported pipeline readings for assets that have a nominal thickness in the register. An asset shows “No data” when it cannot be assessed, and the reason is stated below.
           </span>
         </div>
       </div>
@@ -118,12 +120,11 @@ export default function AssetConditionView({ assets: registeredAssets, assetsLoa
         <section className="panel detail-panel">
           <div className="panel-heading">
             <div><div className="panel-kicker">ASSET DETAIL</div><h2>{selected.asset.name}</h2><p>{selected.asset.id} · {selected.asset.area} · {selected.asset.type}</p></div>
-            <Pill condition={selected.condition} />
+            <div className="pill-row"><Pill condition={selected.condition} /><button className="button button-outline" type="button" onClick={() => onOpenAsset(selected.asset.id)}>Open asset detail</button></div>
           </div>
 
-          {selected.condition === "No data" ? (
-            <div className="rule-note inline"><Info size={15} /><div><span>No inspection records are currently available for this asset in the Neon inspection dataset. {selected.asset.department === "Pipeline" ? "Pipeline inspection imports are stored separately and are not yet mapped into this condition calculation." : "The SAP PM connector is not configured; no simulated inspection records are used."}</span></div></div>
-          ) : (
+          <div className="rule-note inline"><Info size={15} /><div><strong>{selected.condition === "No data" ? "Not enough data to assess this asset" : "Basis of this status"}</strong><span>{selected.note}</span></div></div>
+          {selected.condition === "No data" ? null : (
             <>
               <div className="stat-strip">
                 <div><span>Lowest thickness ({selected.latestDate && formatDate(selected.latestDate)})</span><strong>{fmt(selected.minThicknessMm!, 2)} mm</strong></div>

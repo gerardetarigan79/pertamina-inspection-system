@@ -32,9 +32,15 @@ export type AssetCondition = {
   corrosionRate: number | null; // mm/year, worst TML between first and latest campaign
   readings: TmlReading[]; // latest campaign
   history: { date: string; value: number }[]; // lowest thickness per campaign
+  /** Plain-language basis of the status, or why there is not enough data to assess it. */
+  note: string;
 };
 
-const loss = (r: InspectionRecord) =>
+function noData(asset: RegisteredAsset, note: string): AssetCondition {
+  return { asset, condition: "No data", latestDate: null, nominalMm: null, minThicknessMm: null, wallLossPct: null, corrosionRate: null, readings: [], history: [], note };
+}
+
+const loss =(r: InspectionRecord) =>
   r.nominalMm > 0 && Number.isFinite(r.measuredMm)
     ? ((r.nominalMm - r.measuredMm) / r.nominalMm) * 100
     : Number.NaN;
@@ -46,20 +52,19 @@ export function buildAssetConditions(
   return registeredAssets.map((asset): AssetCondition => {
     const recs = records.filter(r => r.assetId === asset.id);
     if (!recs.length) {
-      return { asset, condition: "No data", latestDate: null, nominalMm: null, minThicknessMm: null, wallLossPct: null, corrosionRate: null, readings: [], history: [] };
+      return noData(asset, asset.department === "Pipeline"
+        ? "No inspection records for this asset were found in Neon. Imported pipeline CSV rows are only used when the asset register holds a nominal thickness for the asset."
+        : "No inspection records for this asset were found in Neon. The SAP PM connector is not configured, so none are imported automatically.");
     }
     const dates = [...new Set(recs.map(r => r.date))].sort();
     const latestDate = dates[dates.length - 1];
     const latest = recs
       .filter(r => r.date === latestDate && r.nominalMm > 0 && Number.isFinite(r.measuredMm))
       .sort((a, b) => a.tml.localeCompare(b.tml));
-    if (!latest.length) {
-      return { asset, condition: "No data", latestDate: null, nominalMm: null, minThicknessMm: null, wallLossPct: null, corrosionRate: null, readings: [], history: [] };
-    }
+    const unusable = "Inspection records exist for this asset, but its latest inspection has no usable nominal and measured thickness, so wall loss cannot be calculated.";
+    if (!latest.length) return noData(asset, unusable);
     const validLosses = latest.map(loss).filter(Number.isFinite);
-    if (!validLosses.length) {
-      return { asset, condition: "No data", latestDate: null, nominalMm: null, minThicknessMm: null, wallLossPct: null, corrosionRate: null, readings: [], history: [] };
-    }
+    if (!validLosses.length) return noData(asset, unusable);
     const wallLossPct = Math.max(...validLosses);
 
     let corrosionRate: number | null = null;
@@ -90,6 +95,9 @@ export function buildAssetConditions(
           value: Math.min(...recs.filter(r => r.date === date && r.nominalMm > 0 && Number.isFinite(r.measuredMm)).map(r => r.measuredMm)),
         }))
         .filter(point => Number.isFinite(point.value)),
+      note: dates.length < 2
+        ? `Based on a single inspection (${latestDate}) of ${latest.length} measurement point${latest.length === 1 ? "" : "s"}. A corrosion rate needs at least two inspections, so none is shown yet.`
+        : `Based on the latest inspection (${latestDate}) of ${latest.length} measurement point${latest.length === 1 ? "" : "s"}. The corrosion rate compares the first and latest of ${dates.length} inspections.`,
     };
   });
 }
