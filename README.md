@@ -76,7 +76,6 @@ For later accounts, use **User management** in the application. Do not ask users
 - Temporary passwords must be changed at first sign-in.
 - Page access is enforced by Next.js middleware, and data APIs independently enforce permissions. UI visibility is not relied on as the security boundary.
 
- feat/us02-role-based-page-protection
 ### US-02 page and action permission matrix
 
 | Page or action | Permission | Admin | Inspector | Viewer |
@@ -100,8 +99,6 @@ US-02 introduces **no additional database migration, database column, or Vercel 
 3. The initial administrator can create user accounts and assign `admin`, `inspector`, or `viewer` roles from **User management**. No manual SQL role updates are required for subsequent accounts.
 4. Review role assignments with the system owner before granting operational permissions. Only assign `admin` to trusted administrators.
 
-
- main
 ## Verification
 
 ```bash
