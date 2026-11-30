@@ -19,6 +19,6 @@ export async function GET(request: Request) {
     return NextResponse.json({ success: true, records });
   } catch (error) {
     console.error("Failed to retrieve import history:", error);
-    return NextResponse.json({ success: false, message: "Failed to retrieve import history. Apply migrations 006 and 007 and check the Neon connection." }, { status: 500 });
+    return NextResponse.json({ success: false, message: "Failed to retrieve import history. Apply migrations 010 and 011 and check the Neon connection." }, { status: 500 });
   }
 }

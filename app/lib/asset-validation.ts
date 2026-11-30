@@ -88,3 +88,21 @@ export function parseAssetInput(value: unknown): AssetInput | null {
     lastInspectionDate: dateValue,
   };
 }
+
+
+export type AssetChangeInput = { asset: AssetInput; reason: string };
+
+/** Require a meaningful correction reason alongside the full asset payload. */
+export function parseAssetChangeInput(value: unknown): AssetChangeInput | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const body = value as Record<string, unknown>;
+  if (typeof body.reason !== "string") return null;
+
+  const reason = body.reason.trim();
+  const reasonLength = Array.from(reason).length;
+  if (reasonLength < 10 || reasonLength > 1000) return null;
+
+  const { reason: _reason, ...assetPayload } = body;
+  const asset = parseAssetInput(assetPayload);
+  return asset ? { asset, reason } : null;
+}

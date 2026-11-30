@@ -42,6 +42,8 @@ export const PAGE_PERMISSIONS: Readonly<Record<string, Permission>> = {
   "Corrosion monitoring": "read_workspace",
   "Production data": "read_workspace",
   "Asset condition": "read_workspace",
+  "Alerts": "read_workspace",
+  "Asset detail": "read_workspace",
   "Data integration": "import_data",
   "Reports": "review_alerts",
   "Work programs": "manage_work_programs",
@@ -56,6 +58,7 @@ export const ACTION_PERMISSIONS: Readonly<Record<string, Permission>> = {
   "view_system_health": "view_system_health",
   "create_asset": "manage_assets",
   "update_asset": "manage_assets",
+  "review_alert": "review_alerts",
   "export_reports": "review_alerts",
   "save_reports_pdf": "review_alerts",
 };

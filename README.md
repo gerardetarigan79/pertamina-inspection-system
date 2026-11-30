@@ -76,6 +76,37 @@ For later accounts, use **User management** in the application. Do not ask users
 - Temporary passwords must be changed at first sign-in.
 - Page access is enforced by Next.js middleware, and data APIs independently enforce permissions. UI visibility is not relied on as the security boundary.
 
+### US-14 data correction and change history
+
+The Asset register correction workflow records the reason, old and new values, authenticated user, and timestamp for every asset creation or edit:
+
+- **Correction reason:** creating or editing an asset requires a meaningful reason (10–1000 characters). The API validates the reason; it cannot be omitted or bypassed from a direct request.
+- **Before/after snapshot:** every creation stores the new asset snapshot; every correction stores both the prior and resulting asset values.
+- **Actor and time:** the audit row stores the authenticated user's UUID and database-generated timestamp. The history viewer displays the user's name/email and local browser time.
+- **Continuous asset history:** migration 006 adds an immutable `asset_uid` to each asset (enforced by a database trigger). The audit trail is associated with this stable identifier, so the history remains connected when the visible `asset_id` changes. A second database trigger makes audit rows append-only by rejecting UPDATE and DELETE operations.
+- **Atomic write:** asset create/update and its audit row are part of the same SQL statement. If audit storage fails, the asset change fails too.
+- **Access:** asset corrections are Admin-only (`manage_assets`); authenticated workspace readers may view history. There is no application endpoint to edit or delete audit entries.
+- **Historical boundary:** migration 006 assigns stable IDs to existing assets but does not fabricate past changes. The history starts when the new audit feature is deployed; edits made before that date cannot be reconstructed.
+
+**Database-owner step:** after migrations 001–005 and 004_authentication.sql have been applied to the target Neon branch, run the full `database/migrations/006_data_change_history.sql` in Neon SQL Editor. It adds `assets.asset_uid`, backfills existing assets, creates the `data_change_history` table and indexes, and installs triggers to protect the stable asset identity and append-only audit events. It does not delete or rewrite existing asset/source records. No new Vercel environment variable is required; the app continues to use `DATABASE_URL` and `AUTH_SECRET`.
+
+For the complete migration preflight, exact Neon execution order, Vercel environment checklist, and post-deployment smoke tests, follow [US-14 Database and Vercel Owner Checklist](docs/US14_DATABASE_VERCEL_OWNER_CHECKLIST.md).
+
+### US-17 work programs
+
+The **Work programs** workspace records corrective follow-ups against registered assets:
+
+- **Finding context:** every program is linked to an asset and records the finding/observation that triggered the follow-up. An optional source reference can capture an SAP notification number, TML ID, or inspection reference.
+- **Corrective work:** a required work description explains the action to be performed.
+- **Responsibility and deadline:** a required PIC (person or team) and target completion date are stored with each program.
+- **Execution status:** records use the controlled values `Planned`, `In Progress`, `Completed`, `On Hold`, or `Cancelled`. Overdue open programs are highlighted in the register.
+- **Access and persistence:** Admin and Inspector roles can create and update programs through server-protected APIs; Viewer remains read-only and cannot open the Work programs page. Records are stored in Neon and retain creator/updater metadata.
+- **Asset integrity:** the work-program asset relationship uses the canonical `assets.asset_id` and follows approved asset-ID changes through the foreign-key cascade established by migration 005.
+
+The current workflow captures the finding description and optional source reference supplied by the user. It does not claim automatic SAP finding synchronization because the existing inspection sources do not expose a single shared finding identifier to this workflow.
+
+**Database-owner step:** after migrations 001–006 and authentication migration 004 are present on the same Neon branch used by Vercel, execute the complete `database/migrations/007_work_programs.sql` in Neon SQL Editor. No new Vercel environment variable is required. Follow [US-17 Database and Vercel Owner Checklist](docs/US17_DATABASE_VERCEL_OWNER_CHECKLIST.md) for the migration sequence, schema verification, and smoke tests.
+
 ### US-12 asset data management
 
 The **Asset register** page supports administrator-only asset creation and editing:
@@ -160,7 +191,18 @@ US-02 introduces **no additional database migration, database column, or Vercel 
 - Corrosion coupon and inhibitor form with unit conversion, validation, Neon persistence, and numeric readback
 - SAP PM and Direct Viewer mappings are prepared, but live synchronization requires partner-approved payloads and credentials
 
-After migration `005_asset_management.sql`, apply `006_inspection_import_history.sql` and `007_import_history_data_type.sql` to enable the CSV import audit log. See [docs/integration-mapping.md](docs/integration-mapping.md) for external source mappings and sync requirements.
+After migrations `005_asset_management.sql` through `009_alert_reviews.sql`, apply `010_inspection_import_history.sql` and `011_import_history_data_type.sql` to enable the CSV import audit log. See [docs/integration-mapping.md](docs/integration-mapping.md) for external source mappings and sync requirements.
+
+### US-19 in-app notifications
+
+The workspace notification bell displays each signed-in user's latest notifications and unread count. Notification records are stored in Neon and scoped to the authenticated user.
+
+- **Overdue alerts:** the notification feed creates an idempotent alert for each overdue, still-open work program and delivers it to active Admin and Inspector accounts.
+- **Assignments:** when a work program is created or its PIC changes, an assignment notification is created only when the PIC exactly matches the name or email of an active Admin or Inspector account (case-insensitive). Arbitrary team names are not guessed or mapped to users.
+- **Read state:** users can open an individual notification or mark all their notifications as read. The API always filters updates by the authenticated user's ID.
+- **Detail links:** notification links navigate to the related work program. The notification feed refreshes on opening and polls periodically while the application is open.
+
+US-19 adds `database/migrations/008_in_app_notifications.sql`. Apply it after the work-program migration 007 on the same Neon branch. No additional Vercel environment variable is required; the application continues to use `DATABASE_URL` and `AUTH_SECRET`. See [the US-19 database and Vercel owner checklist](docs/US19_DATABASE_VERCEL_OWNER_CHECKLIST.md) for migration and smoke-test steps.
 
 ## Verification
 

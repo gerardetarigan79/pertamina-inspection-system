@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { normalizeMonitoring } from "./normalize";
 import type { MonitoringRecord } from "./types";
 
 export function useMonitoringStore() {
@@ -16,14 +17,8 @@ export function useMonitoringStore() {
       if (!response.ok || !payload.success || !Array.isArray(payload.records)) {
         throw new Error(payload.message ?? "Unable to load corrosion monitoring from Neon.");
       }
-      setRecords((payload.records as MonitoringRecord[]).map(record => ({
-        ...record,
-        couponInitialG: Number(record.couponInitialG),
-        couponFinalG: Number(record.couponFinalG),
-        exposureDays: Number(record.exposureDays),
-        injectedL: Number(record.injectedL),
-        injectionRateLpd: Number(record.injectionRateLpd),
-      })));
+      // Neon returns NUMERIC columns as strings; convert them once, here.
+      setRecords((payload.records as MonitoringRecord[]).map(normalizeMonitoring));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to load corrosion monitoring.");
     } finally {
