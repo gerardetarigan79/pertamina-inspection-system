@@ -10,6 +10,7 @@ export const PERMISSIONS = [
   "manage_work_programs",
   "manage_users",
   "view_system_health",
+  "manage_assets",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -53,6 +54,8 @@ export const ACTION_PERMISSIONS: Readonly<Record<string, Permission>> = {
   "delete_monitoring_record": "write_monitoring",
   "manage_users": "manage_users",
   "view_system_health": "view_system_health",
+  "create_asset": "manage_assets",
+  "update_asset": "manage_assets",
   "export_reports": "review_alerts",
   "save_reports_pdf": "review_alerts",
 };

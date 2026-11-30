@@ -76,6 +76,43 @@ For later accounts, use **User management** in the application. Do not ask users
 - Temporary passwords must be changed at first sign-in.
 - Page access is enforced by Next.js middleware, and data APIs independently enforce permissions. UI visibility is not relied on as the security boundary.
 
+### US-12 asset data management
+
+The **Asset register** page supports administrator-only asset creation and editing:
+
+- **Add asset:** enter the asset ID, asset name, asset type, area, category, and optional material/operating details.
+- **Edit asset:** update the asset's details and category. Administrators may also change the canonical asset ID.
+- **Unique asset ID:** `assets.asset_id` is the primary key. The API trims the submitted value, returns HTTP 409 when an ID already exists, and PostgreSQL remains the final uniqueness authority.
+- **Allowed categories:** only the exact values `Pipeline` and `Surface Facility` are accepted by the API. The existing database CHECK constraint in migration 001 enforces the same values.
+- **Linked records:** migration `005_asset_management.sql` adds `ON UPDATE CASCADE` to the production, inspection, and pipeline-inspection foreign keys. Corrosion monitoring already has this behavior. Changing an asset ID therefore updates linked records instead of leaving them with the old ID.
+- **Write access:** only accounts with `manage_assets` (Admin role) can create or edit assets. Inspector and Viewer accounts can still read the asset register.
+
+New manually registered assets are marked `is_sample = FALSE`. Editing an existing record preserves its current sample/source flag.
+
+**Database-owner step:** after confirming the existing asset/source schema migrations are applied (001, 002, and 003), open Neon SQL Editor on the same database branch used by the application.
+
+Before applying migration 005, run these checks:
+
+```sql
+SELECT asset_id, COUNT(*)
+FROM assets
+GROUP BY asset_id
+HAVING COUNT(*) > 1;
+
+SELECT asset_id
+FROM assets
+WHERE asset_id IS NULL OR BTRIM(asset_id) = '';
+
+SELECT asset_id, department
+FROM assets
+WHERE department IS NULL
+   OR department NOT IN ('Pipeline', 'Surface Facility');
+```
+
+Both queries should return no rows. Resolve any legacy duplicates or invalid categories with the data owner before continuing. Then run the complete `database/migrations/005_asset_management.sql`. The migration is repeatable, makes `asset_id` NOT NULL and non-empty, adds a unique index if the table has no single-column primary/unique key on `asset_id`, adds the allowed-category CHECK constraint if absent, ensures the optional `material_type` column exists, and recreates the three source foreign keys with `ON UPDATE CASCADE`. It does not delete asset or operational rows.
+
+US-12 adds no new Vercel environment variable. The application continues to use the existing `DATABASE_URL` and `AUTH_SECRET`. Deploy the updated application after the PR chain has been merged.
+
 ### US-03 account management
 
 Administrators manage user accounts at **User management**:
@@ -102,8 +139,9 @@ US-03 uses the existing authentication tables and environment variables from PR 
 | Create or delete corrosion-monitoring readings | `write_monitoring` | Yes | Yes | No |
 | Manage user accounts and roles | `manage_users` | Yes | No | No |
 | Database/system health endpoint | `view_system_health` | Yes | No | No |
+| Add/edit assets | `manage_assets` | Yes | No | No |
 
-Navigation entries and write controls are filtered by the signed-in user's role. This is only the user-interface layer: middleware protects page routes, and API handlers independently return `401` for unauthenticated requests or `403` when the authenticated role lacks the required permission. Read endpoints for assets, inspections, production, pipeline inspections, and monitoring require `read_workspace`; pipeline import requires `import_data`; monitoring create/delete requires `write_monitoring`; user-management endpoints require `manage_users`.
+Navigation entries and write controls are filtered by the signed-in user's role. This is only the user-interface layer: middleware protects page routes, and API handlers independently return `401` for unauthenticated requests or `403` when the authenticated role lacks the required permission. Read endpoints for assets, inspections, production, pipeline inspections, and monitoring require `read_workspace`; pipeline import requires `import_data`; monitoring create/delete requires `write_monitoring`; user-management endpoints require `manage_users`. Asset create/update endpoints require `manage_assets` on the server.
 
 ### Owner/deployment tasks for US-02
 

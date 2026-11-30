@@ -56,3 +56,14 @@ test("admin is allowed all protected API actions", async () => {
     assert.equal(result.authorized, true, `admin should have ${permission}`);
   }
 });
+
+
+test("asset management endpoints are admin-only", async () => {
+  for (const user of [viewer, inspector]) {
+    const result = await requirePermission(new Request("https://example.test/api/assets"), "manage_assets", async () => user);
+    assert.equal(result.authorized, false);
+    if (!result.authorized) assert.equal(result.response.status, 403);
+  }
+  const result = await requirePermission(new Request("https://example.test/api/assets"), "manage_assets", async () => admin);
+  assert.equal(result.authorized, true);
+});

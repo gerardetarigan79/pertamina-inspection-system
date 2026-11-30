@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { canAccessPage, canPerformAction, hasPermission } from "./lib/permissions";
 import {
@@ -15,6 +15,7 @@ import AssetConditionView from "./components/AssetConditionView";
 import InspectionImport from "./components/InspectionImport";
 import MonitoringView from "./components/MonitoringView";
 import UnifiedInsightsView from "./components/UnifiedInsightsView";
+import AssetManagement from "./components/AssetManagement";
 import type { RegisteredAsset } from "./lib/types";
 
 type Asset = {
@@ -23,7 +24,7 @@ type Asset = {
   asset_type: string;
   material_type?: string | null;
   area: string;
-  department: string;
+  department: "Pipeline" | "Surface Facility";
   nominal_thickness: number | null;
   latest_thickness: number | null;
   operating_pressure: number | null;
@@ -52,33 +53,28 @@ export default function Home() {
 const [assetsLoading, setAssetsLoading] = useState(true);
 const [assetsError, setAssetsError] = useState("");
   const [query, setQuery] = useState("");
-  useEffect(() => {
-  async function fetchAssets() {
+  const refreshAssets = useCallback(async () => {
+    setAssetsLoading(true);
+    setAssetsError("");
     try {
-      const response = await fetch("/api/assets");
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch assets");
-      }
-
+      const response = await fetch("/api/assets", { cache: "no-store" });
+      if (!response.ok) throw new Error("Failed to fetch assets");
       const result = await response.json();
       if (!result.success || !Array.isArray(result.data)) {
         throw new Error(result.message ?? "Invalid asset response");
       }
-
-      const databaseAssets = result.data as Asset[];
-      setAssets(databaseAssets);
-
+      setAssets(result.data as Asset[]);
     } catch (error) {
       console.error("Asset loading error:", error);
       setAssetsError("Unable to load assets from Neon.");
     } finally {
       setAssetsLoading(false);
     }
-  }
+  }, []);
 
-  fetchAssets();
-}, []);
+  useEffect(() => {
+    void refreshAssets();
+  }, [refreshAssets]);
   const [department, setDepartment] = useState("All departments");
   const [period, setPeriod] = useState("Last 30 days");
   const [notice, setNotice] = useState("");
@@ -144,106 +140,18 @@ const [assetsError, setAssetsError] = useState("");
           <div className="filter-row"><div className="filter-context"><span className="live-indicator"/> DATABASE-BACKED WORKSPACE <span className="filter-separator">/</span> <span>Values retrieved from Neon</span></div><div className="filters"><label className="select-wrap"><Filter size={14}/><select aria-label="Facility type" value={department} onChange={e => setDepartment(e.target.value)}><option value="All departments">All facility types</option><option value="Pipeline">Pipeline</option><option value="Surface Facility">Surface Facility</option></select><ChevronDown size={13}/></label><label className="select-wrap"><CalendarDays size={14}/><select value={period} onChange={e => setPeriod(e.target.value)}><option>Last 30 days</option><option>Last 7 days</option><option>Last 90 days</option></select><ChevronDown size={13}/></label></div></div>
 
           {activePage === "Overview" ? <UnifiedInsightsView department={department} notify={notify} canExport={!!currentUser && canPerformAction(currentUser.role, "export_reports")}/> : activePage === "Reports" ? <UnifiedInsightsView department={department} notify={notify} canExport={!!currentUser && canPerformAction(currentUser.role, "export_reports")}/> : activePage === "Asset register" ? (
-  <section className="panel table-panel">
-
-    <div className="panel-heading table-heading">
-      <div>
-        <div className="panel-kicker">DATABASE / ASSET REGISTER</div>
-        <h2>All registered assets</h2>
-        <p>Assets retrieved directly from the Neon database</p>
-      </div>
-
-      <span className="source-count">
-        {assets.length} TOTAL ASSETS
-      </span>
-    </div>
-
-    <div className="table-toolbar">
-      <div className="search-box">
-        <Search size={15} />
-
-        <input
-          placeholder="Search asset name or ID..."
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      </div>
-
-      <span className="result-count">
-        {filtered.length} assets found
-      </span>
-    </div>
-
-    <div className="table-scroll">
-
-      {assetsLoading ? (
-        <div className="empty-state">Loading assets...</div>
-
-      ) : assetsError ? (
-        <div className="empty-state">{assetsError}</div>
-
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>ASSET / PIPELINE</th>
-              <th>AREA</th>
-              <th>DISCIPLINE</th>
-              <th>MATERIAL</th>
-              <th>WALL THICKNESS</th>
-              <th>OPERATING PRESSURE</th>
-              <th>CONDITION</th>
-              <th>LAST INSPECTION</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {filtered.map((asset) => (
-              <tr key={asset.asset_id}>
-                <td>
-                  <div className="asset-name">{asset.asset_name}</div>
-                  <div className="asset-id">{asset.asset_id}</div>
-                </td>
-
-                <td>{asset.area ?? "—"}</td>
-
-                <td>
-                  <span className="discipline-tag">
-                    {asset.department}
-                  </span>
-                </td>
-
-                <td>{asset.material_type ?? "—"}</td>
-
-                <td className="numeric">{asset.latest_thickness != null ? `${Number(asset.latest_thickness).toFixed(2)} mm` : "—"}</td>
-
-                <td className="numeric">{asset.operating_pressure != null ? `${Number(asset.operating_pressure).toFixed(1)} bar` : "—"}</td>
-
-                <td>
-                  <Status status={asset.condition ?? "Unknown"} />
-                </td>
-
-                <td className="date-cell">{asset.last_inspection_date ? new Date(asset.last_inspection_date).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }) : "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-
-      {!assetsLoading && !assetsError && filtered.length === 0 && (
-        <div className="empty-state">No assets found.</div>
-      )}
-
-    </div>
-
-    <div className="table-footer">
-      <span>
-        Showing <strong>{filtered.length}</strong> of{" "}
-        <strong>{assets.length}</strong> database records
-      </span>
-    </div>
-
-  </section>
+  <AssetManagement
+    assets={assets}
+    filteredAssets={filtered}
+    loading={assetsLoading}
+    error={assetsError}
+    query={query}
+    onQueryChange={setQuery}
+    canCreate={!!currentUser && canPerformAction(currentUser.role, "create_asset")}
+    canEdit={!!currentUser && canPerformAction(currentUser.role, "update_asset")}
+    onSaved={refreshAssets}
+    notify={notify}
+  />
 ) : activePage === "Production data" ? <ProductionView assets={registeredAssets} department={department} period={period} notify={notify}/>
           : activePage === "Inspection records" ? (department === "Pipeline" ? <InspectionImport knownAssetIds={assets.map(a => a.asset_id)} canImport={!!currentUser && canPerformAction(currentUser.role, "import_pipeline_inspections")} onImported={n => notify(`${n} pipeline inspection records saved to Neon.`)}/> : <InspectionView assets={registeredAssets} department={department} period={period} notify={notify}/>)          : activePage === "Corrosion monitoring" ? <MonitoringView assets={registeredAssets} department={department} canWrite={!!currentUser && canPerformAction(currentUser.role, "create_monitoring_record")} notify={notify}/>
           : activePage === "Asset condition" ? <AssetConditionView assets={registeredAssets} assetsLoading={assetsLoading} assetsError={assetsError} department={department} period={period} notify={notify} initialCondition="All" onBack={() => setActive("Overview")}/>
