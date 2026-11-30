@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { requirePermission } from "../../../lib/auth";
 import { getSql } from "../../../lib/db";
-import { parseAssetInput } from "../../../lib/asset-validation";
+import { parseAssetChangeInput } from "../../../lib/asset-validation";
+import { isMissingAuditSchema } from "../../../lib/audit-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -30,43 +31,63 @@ export async function PATCH(
     return NextResponse.json({ success: false, message: "Invalid current asset ID." }, { status: 400 });
   }
 
-  const input = parseAssetInput(await request.json().catch(() => null));
-  if (!input) {
+  const change = parseAssetChangeInput(await request.json().catch(() => null));
+  if (!change) {
     return NextResponse.json({
       success: false,
-      message: "Invalid asset details. Check the required fields, numeric values, date, and category.",
+      message: "Provide valid asset details and a correction reason of at least 10 characters.",
     }, { status: 400 });
   }
+
+  const { asset: input, reason } = change;
 
   try {
     const sql = getSql();
     const rows = await sql`
-      UPDATE assets
-      SET asset_id = ${input.assetId},
-          asset_name = ${input.assetName},
-          asset_type = ${input.assetType},
-          area = ${input.area},
-          department = ${input.department},
-          material_type = ${input.materialType},
-          nominal_thickness = ${input.nominalThickness},
-          latest_thickness = ${input.latestThickness},
-          operating_pressure = ${input.operatingPressure},
-          condition = ${input.condition},
-          last_inspection_date = ${input.lastInspectionDate}::date
-      WHERE asset_id = ${currentAssetId}
-      RETURNING asset_id, asset_name, asset_type, material_type, area, department,
-                nominal_thickness, latest_thickness, operating_pressure, condition,
-                last_inspection_date, is_sample
+      WITH previous AS MATERIALIZED (
+        SELECT * FROM assets WHERE asset_id = ${currentAssetId} FOR UPDATE
+      ), updated AS (
+        UPDATE assets AS a
+        SET asset_id = ${input.assetId},
+            asset_name = ${input.assetName},
+            asset_type = ${input.assetType},
+            area = ${input.area},
+            department = ${input.department},
+            material_type = ${input.materialType},
+            nominal_thickness = ${input.nominalThickness},
+            latest_thickness = ${input.latestThickness},
+            operating_pressure = ${input.operatingPressure},
+            condition = ${input.condition},
+            last_inspection_date = ${input.lastInspectionDate}::date
+        FROM previous
+        WHERE a.asset_id = previous.asset_id
+        RETURNING a.*
+      ), history AS (
+        INSERT INTO data_change_history (
+          entity_type, entity_id, change_type, reason, old_values, new_values, changed_by
+        )
+        SELECT 'asset', previous.asset_uid::text, 'update', ${reason},
+               to_jsonb(previous), to_jsonb(updated), ${authorization.user.id}::uuid
+        FROM previous CROSS JOIN updated
+        WHERE to_jsonb(previous) IS DISTINCT FROM to_jsonb(updated)
+        RETURNING id
+      )
+      SELECT to_jsonb(updated) AS asset,
+             (SELECT COUNT(*)::int FROM history) AS "historyEvents"
+      FROM updated
     `;
 
     if (!rows.length) {
       return NextResponse.json({ success: false, message: "Asset was not found." }, { status: 404 });
     }
-    return NextResponse.json({ success: true, asset: rows[0] });
+    return NextResponse.json({ success: true, asset: rows[0].asset, historyEvents: rows[0].historyEvents });
   } catch (error) {
     console.error("Failed to update asset:", error);
     if (isUniqueViolation(error)) {
       return NextResponse.json({ success: false, message: "That asset ID already exists. Choose a unique asset ID." }, { status: 409 });
+    }
+    if (isMissingAuditSchema(error)) {
+      return NextResponse.json({ success: false, message: "Apply database migration 006_data_change_history.sql before correcting assets." }, { status: 409 });
     }
     if (hasForeignKeyViolation(error)) {
       return NextResponse.json({

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Pencil, Plus, Save, X } from "lucide-react";
+import { Clock3, History, Pencil, Plus, Save, X } from "lucide-react";
 
 type AssetRecord = {
   asset_id: string;
@@ -30,6 +30,17 @@ type AssetDraft = {
   operatingPressure: string;
   condition: string;
   lastInspectionDate: string;
+};
+
+type ChangeHistoryItem = {
+  id: string;
+  changeType: "create" | "update";
+  reason: string;
+  oldValues: Record<string, unknown> | null;
+  newValues: Record<string, unknown>;
+  changedAt: string;
+  changedByName: string;
+  changedByEmail: string;
 };
 
 type Props = {
@@ -87,11 +98,17 @@ export default function AssetManagement({
   const [draft, setDraft] = useState<AssetDraft>(emptyDraft);
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [changeReason, setChangeReason] = useState("");
+  const [historyAssetId, setHistoryAssetId] = useState<string | null>(null);
+  const [historyItems, setHistoryItems] = useState<ChangeHistoryItem[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
 
   function beginCreate() {
     setEditingId(null);
     setDraft(emptyDraft());
     setFormError("");
+    setChangeReason("");
     setDialogOpen(true);
   }
 
@@ -99,6 +116,7 @@ export default function AssetManagement({
     setEditingId(asset.asset_id);
     setDraft(toDraft(asset));
     setFormError("");
+    setChangeReason("");
     setDialogOpen(true);
   }
 
@@ -107,6 +125,7 @@ export default function AssetManagement({
     setDialogOpen(false);
     setEditingId(null);
     setFormError("");
+    setChangeReason("");
   }
 
   function set<K extends keyof AssetDraft>(key: K, value: AssetDraft[K]) {
@@ -117,6 +136,10 @@ export default function AssetManagement({
     event.preventDefault();
     if (!(editingId ? canEdit : canCreate) || saving) return;
     setFormError("");
+    if (changeReason.trim().length < 10 || changeReason.trim().length > 1000) {
+      setFormError("Provide a reason for this change (10–1000 characters).");
+      return;
+    }
 
     const numericValues = [draft.nominalThickness, draft.latestThickness, draft.operatingPressure];
     if (numericValues.some(value => value.trim() !== "" && (!Number.isFinite(Number(value)) || Number(value) < 0))) {
@@ -132,6 +155,7 @@ export default function AssetManagement({
       operatingPressure: numberOrNull(draft.operatingPressure),
       condition: draft.condition.trim() || null,
       lastInspectionDate: draft.lastInspectionDate || null,
+      reason: changeReason.trim(),
     };
 
     setSaving(true);
@@ -152,8 +176,11 @@ export default function AssetManagement({
       const changedId = editingId !== null && editingId !== draft.assetId.trim();
       await onSaved();
       notify(editingId
-        ? (changedId ? "Asset updated. Linked records now use the new asset ID." : "Asset updated successfully.")
-        : "Asset added successfully.");
+        ? (result.historyEvents === 0
+          ? "No data changes detected. No history entry was created."
+          : changedId ? "Asset corrected. Linked records now use the new asset ID and the reason was recorded."
+          : "Asset corrected and change history recorded.")
+        : "Asset added and registration reason recorded.");
       setDialogOpen(false);
       setEditingId(null);
     } catch (cause) {
@@ -161,6 +188,31 @@ export default function AssetManagement({
     } finally {
       setSaving(false);
     }
+  }
+
+  async function openHistory(asset: AssetRecord) {
+    setHistoryAssetId(asset.asset_id);
+    setHistoryItems([]);
+    setHistoryError("");
+    setHistoryLoading(true);
+    try {
+      const response = await fetch("/api/assets/" + encodeURIComponent(asset.asset_id) + "/history", { cache: "no-store" });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.success) {
+        throw new Error(result?.message ?? "Unable to load change history.");
+      }
+      setHistoryItems(result.history as ChangeHistoryItem[]);
+    } catch (cause) {
+      setHistoryError(cause instanceof Error ? cause.message : "Unable to load change history.");
+    } finally {
+      setHistoryLoading(false);
+    }
+  }
+
+  function closeHistory() {
+    setHistoryAssetId(null);
+    setHistoryItems([]);
+    setHistoryError("");
   }
 
   return (
@@ -198,7 +250,7 @@ export default function AssetManagement({
                 <thead><tr>
                   <th>ASSET / PIPELINE</th><th>AREA</th><th>CATEGORY</th><th>MATERIAL</th>
                   <th>WALL THICKNESS</th><th>OPERATING PRESSURE</th><th>CONDITION</th><th>LAST INSPECTION</th>
-                  {canEdit && <th>ACTIONS</th>}
+                  <th>HISTORY</th>{canEdit && <th>ACTIONS</th>}
                 </tr></thead>
                 <tbody>
                   {filteredAssets.map(asset => (
@@ -211,6 +263,7 @@ export default function AssetManagement({
                       <td className="numeric">{asset.operating_pressure != null ? `${Number(asset.operating_pressure).toFixed(1)} bar` : "—"}</td>
                       <td><Status status={asset.condition ?? "Unknown"}/></td>
                       <td className="date-cell">{asset.last_inspection_date ? new Date(asset.last_inspection_date).toLocaleDateString("en-GB", {day:"2-digit",month:"short",year:"numeric",timeZone:"UTC"}) : "—"}</td>
+                      <td><button type="button" className="asset-history-button" onClick={() => void openHistory(asset)} aria-label={`View change history for ${asset.asset_id}`}><History size={14}/> History</button></td>
                       {canEdit && <td><button type="button" className="asset-edit-button" onClick={() => beginEdit(asset)} aria-label={`Edit asset ${asset.asset_id}`}><Pencil size={14}/> Edit</button></td>}
                     </tr>
                   ))}
@@ -247,6 +300,10 @@ export default function AssetManagement({
               </div>
 
               {editingId && editingId !== draft.assetId.trim() && <p className="asset-id-change-note">Changing the asset ID also updates linked production, inspection, pipeline-inspection, and corrosion-monitoring records. The new ID must be unique.</p>}
+              <label className="asset-reason-field">Reason for {editingId ? "correction" : "registration"} *
+                <textarea required minLength={10} maxLength={1000} rows={3} value={changeReason} onChange={event => setChangeReason(event.target.value)} placeholder="Explain why this asset data is being added or corrected (at least 10 characters)." />
+                <small>{changeReason.trim().length}/1000 characters · minimum 10</small>
+              </label>
               {formError && <p className="auth-error" role="alert">{formError}</p>}
 
               <footer className="asset-dialog-actions">
@@ -254,6 +311,49 @@ export default function AssetManagement({
                 <button type="submit" className="button button-primary" disabled={saving}><Save size={14}/>{saving ? "Saving..." : editingId ? "Save changes" : "Add asset"}</button>
               </footer>
             </form>
+          </section>
+        </div>
+      )}
+      {historyAssetId && (
+        <div className="asset-dialog-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) closeHistory(); }}>
+          <section className="asset-history-dialog" role="dialog" aria-modal="true" aria-labelledby="asset-history-title">
+            <header className="asset-dialog-heading">
+              <div><span className="panel-kicker">AUDIT TRAIL</span><h2 id="asset-history-title">Change history · {historyAssetId}</h2><p>Who changed this asset, when it changed, and why.</p></div>
+              <button type="button" className="icon-button" onClick={closeHistory} aria-label="Close history"><X size={18}/></button>
+            </header>
+            {historyLoading ? <div className="empty-state">Loading change history…</div>
+              : historyError ? <p className="auth-error" role="alert">{historyError}</p>
+              : historyItems.length === 0 ? <div className="empty-state">No changes have been recorded since audit history was enabled.</div>
+              : <div className="asset-history-list">
+                {historyItems.map(item => {
+                  const labels: Record<string, string> = {
+                    asset_id: "Asset ID", asset_name: "Asset name", asset_type: "Asset type",
+                    area: "Area", department: "Category", material_type: "Material type",
+                    nominal_thickness: "Nominal thickness", latest_thickness: "Latest thickness",
+                    operating_pressure: "Operating pressure", condition: "Condition",
+                    last_inspection_date: "Last inspection date",
+                  };
+                  const keys = Object.keys(labels).filter(key =>
+                    JSON.stringify(item.oldValues?.[key] ?? null) !== JSON.stringify(item.newValues?.[key] ?? null)
+                  );
+                  return <article className="asset-history-entry" key={item.id}>
+                    <div className="asset-history-meta">
+                      <span className={item.changeType === "create" ? "asset-history-type created" : "asset-history-type"}>{item.changeType === "create" ? "Created" : "Corrected"}</span>
+                      <span><Clock3 size={13}/> {new Date(item.changedAt).toLocaleString()}</span>
+                    </div>
+                    <p className="asset-history-reason">{item.reason}</p>
+                    <small className="asset-history-actor">Changed by {item.changedByName} · {item.changedByEmail}</small>
+                    {keys.length > 0 && <div className="asset-history-diff">
+                      {keys.map(key => <div className="asset-history-diff-row" key={key}>
+                        <strong>{labels[key]}</strong>
+                        <span>{item.oldValues ? String(item.oldValues[key] ?? "—") : "—"}</span>
+                        <span aria-hidden="true">→</span>
+                        <b>{String(item.newValues[key] ?? "—")}</b>
+                      </div>)}
+                    </div>}
+                  </article>;
+                })}
+              </div>}
           </section>
         </div>
       )}

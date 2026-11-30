@@ -76,6 +76,22 @@ For later accounts, use **User management** in the application. Do not ask users
 - Temporary passwords must be changed at first sign-in.
 - Page access is enforced by Next.js middleware, and data APIs independently enforce permissions. UI visibility is not relied on as the security boundary.
 
+### US-14 data correction and change history
+
+The Asset register correction workflow records the reason, old and new values, authenticated user, and timestamp for every asset creation or edit:
+
+- **Correction reason:** creating or editing an asset requires a meaningful reason (10–1000 characters). The API validates the reason; it cannot be omitted or bypassed from a direct request.
+- **Before/after snapshot:** every creation stores the new asset snapshot; every correction stores both the prior and resulting asset values.
+- **Actor and time:** the audit row stores the authenticated user's UUID and database-generated timestamp. The history viewer displays the user's name/email and local browser time.
+- **Continuous asset history:** migration 006 adds an immutable `asset_uid` to each asset (enforced by a database trigger). The audit trail is associated with this stable identifier, so the history remains connected when the visible `asset_id` changes. A second database trigger makes audit rows append-only by rejecting UPDATE and DELETE operations.
+- **Atomic write:** asset create/update and its audit row are part of the same SQL statement. If audit storage fails, the asset change fails too.
+- **Access:** asset corrections are Admin-only (`manage_assets`); authenticated workspace readers may view history. There is no application endpoint to edit or delete audit entries.
+- **Historical boundary:** migration 006 assigns stable IDs to existing assets but does not fabricate past changes. The history starts when the new audit feature is deployed; edits made before that date cannot be reconstructed.
+
+**Database-owner step:** after migrations 001–005 and 004_authentication.sql have been applied to the target Neon branch, run the full `database/migrations/006_data_change_history.sql` in Neon SQL Editor. It adds `assets.asset_uid`, backfills existing assets, creates the `data_change_history` table and indexes, and installs triggers to protect the stable asset identity and append-only audit events. It does not delete or rewrite existing asset/source records. No new Vercel environment variable is required; the app continues to use `DATABASE_URL` and `AUTH_SECRET`.
+
+For the complete migration preflight, exact Neon execution order, Vercel environment checklist, and post-deployment smoke tests, follow [US-14 Database and Vercel Owner Checklist](docs/US14_DATABASE_VERCEL_OWNER_CHECKLIST.md).
+
 ### US-12 asset data management
 
 The **Asset register** page supports administrator-only asset creation and editing:
