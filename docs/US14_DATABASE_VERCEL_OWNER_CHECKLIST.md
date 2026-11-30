@@ -83,6 +83,12 @@ WHERE table_schema = 'public'
 
 SELECT tgname
 FROM pg_trigger
+WHERE tgrelid = 'public.assets'::regclass
+  AND NOT tgisinternal
+ORDER BY tgname;
+
+SELECT tgname
+FROM pg_trigger
 WHERE tgrelid = 'public.data_change_history'::regclass
   AND NOT tgisinternal
 ORDER BY tgname;
@@ -97,7 +103,7 @@ GROUP BY asset_uid
 HAVING COUNT(*) > 1;
 ```
 
-Expected results: one `asset_uid` column with `is_nullable = NO`; one `data_change_history` table; an immutable-UID trigger and an append-only history trigger; zero assets with a null UID; and no duplicate UID rows.
+Expected results: one `asset_uid` column with `is_nullable = NO`; one `data_change_history` table; an immutable-UID trigger listed for `assets` and an append-only trigger listed for `data_change_history`; zero assets with a null UID; and no duplicate UID rows.
 
 ## 3. Vercel — verify project configuration
 
