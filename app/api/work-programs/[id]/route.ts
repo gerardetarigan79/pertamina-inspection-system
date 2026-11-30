@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { requirePermission } from "../../../../lib/auth";
-import { getSql } from "../../../../lib/db";
-import { parseWorkProgramInput } from "../../../../lib/work-program-validation";
+import { requirePermission } from "../../../lib/auth";
+import { getSql } from "../../../lib/db";
+import { parseWorkProgramInput } from "../../../lib/work-program-validation";
 
 export const dynamic = "force-dynamic";
 
