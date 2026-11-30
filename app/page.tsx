@@ -2,7 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+ feat/us02-role-based-page-protection
 import { canAccessPage, canPerformAction, hasPermission } from "./lib/permissions";
+
+import { hasPermission } from "./lib/permissions";
+ main
 import {
   Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, Bell, CalendarDays, CheckCircle2, ChevronDown, ChevronRight,
   CircleHelp, Command, Database, FileSpreadsheet, Filter, Gauge, Layers3,
@@ -121,7 +125,11 @@ const [assetsError, setAssetsError] = useState("");
         </div>
         <div className="workspace-switch"><div className="workspace-avatar">P</div><div className="workspace-copy"><strong>Pertamina Hulu Mahakam</strong><span>Inspection workspace</span></div><ChevronDown size={15}/></div>
         <div className="nav-scroll">
+ feat/us02-role-based-page-protection
           {currentUser ? visibleNavGroups.map(group => <div className="nav-group" key={group.label}><div className="nav-label">{group.label}</div>{group.items.map(item => <button key={item.name} className={`nav-item ${activePage === item.name ? "active" : ""}`} onClick={() => { if (!canAccessPage(currentUser.role, item.name)) return; setActive(item.name); setSidebarOpen(false); }}><item.icon size={17}/><span>{item.name}</span>{item.name === "Data integration" && <span className="nav-dot"/>}</button>)}</div>) : <div className="nav-label">Loading access permissions…</div>}
+
+          {navGroups.map(group => <div className="nav-group" key={group.label}><div className="nav-label">{group.label}</div>{group.items.map(item => <button key={item.name} className={`nav-item ${active === item.name ? "active" : ""}`} onClick={() => { setActive(item.name); setSidebarOpen(false); }}><item.icon size={17}/><span>{item.name}</span>{item.name === "Data integration" && <span className="nav-dot"/>}</button>)}</div>)}
+ main
           {currentUser && hasPermission(currentUser.role, "manage_users") && <button className="nav-item" onClick={() => router.push("/admin/users")}><ShieldCheck size={17}/><span>User management</span></button>}
         </div>
         <div className="sidebar-bottom">

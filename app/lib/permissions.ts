@@ -28,6 +28,7 @@ export function rolesForPermission(permission: Permission): Role[] {
 export function isRole(value: unknown): value is Role {
   return typeof value === "string" && (ROLES as readonly string[]).includes(value);
 }
+ feat/us02-role-based-page-protection
 
 
 /**
@@ -75,3 +76,5 @@ export function routePermission(pathname: string): Permission {
   if (pathname === "/admin" || pathname.startsWith("/admin/")) return "manage_users";
   return "read_workspace";
 }
+
+ main
