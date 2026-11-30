@@ -76,21 +76,6 @@ For later accounts, use **User management** in the application. Do not ask users
 - Temporary passwords must be changed at first sign-in.
 - Page access is enforced by Next.js middleware, and data APIs independently enforce permissions. UI visibility is not relied on as the security boundary.
 
-### US-17 work programs
-
-The **Work programs** workspace records corrective follow-ups against registered assets:
-
-- **Finding context:** every program is linked to an asset and records the finding/observation that triggered the follow-up. An optional source reference can capture an SAP notification number, TML ID, or inspection reference.
-- **Corrective work:** a required work description explains the action to be performed.
-- **Responsibility and deadline:** a required PIC (person or team) and target completion date are stored with each program.
-- **Execution status:** records use the controlled values `Planned`, `In Progress`, `Completed`, `On Hold`, or `Cancelled`. Overdue open programs are highlighted in the register.
-- **Access and persistence:** Admin and Inspector roles can create and update programs through server-protected APIs; Viewer remains read-only and cannot open the Work programs page. Records are stored in Neon and retain creator/updater metadata.
-- **Asset integrity:** the work-program asset relationship uses the canonical `assets.asset_id` and follows approved asset-ID changes through the foreign-key cascade established by migration 005.
-
-The current workflow captures the finding description and optional source reference supplied by the user. It does not claim automatic SAP finding synchronization because the existing inspection sources do not expose a single shared finding identifier to this workflow.
-
-**Database-owner step:** after migrations 001–006 and authentication migration 004 are present on the same Neon branch used by Vercel, execute the complete `database/migrations/007_work_programs.sql` in Neon SQL Editor. No new Vercel environment variable is required. Follow [US-17 Database and Vercel Owner Checklist](docs/US17_DATABASE_VERCEL_OWNER_CHECKLIST.md) for the migration sequence, schema verification, and smoke tests.
-
 ### US-14 data correction and change history
 
 The Asset register correction workflow records the reason, old and new values, authenticated user, and timestamp for every asset creation or edit:
@@ -106,6 +91,21 @@ The Asset register correction workflow records the reason, old and new values, a
 **Database-owner step:** after migrations 001–005 and 004_authentication.sql have been applied to the target Neon branch, run the full `database/migrations/006_data_change_history.sql` in Neon SQL Editor. It adds `assets.asset_uid`, backfills existing assets, creates the `data_change_history` table and indexes, and installs triggers to protect the stable asset identity and append-only audit events. It does not delete or rewrite existing asset/source records. No new Vercel environment variable is required; the app continues to use `DATABASE_URL` and `AUTH_SECRET`.
 
 For the complete migration preflight, exact Neon execution order, Vercel environment checklist, and post-deployment smoke tests, follow [US-14 Database and Vercel Owner Checklist](docs/US14_DATABASE_VERCEL_OWNER_CHECKLIST.md).
+
+### US-17 work programs
+
+The **Work programs** workspace records corrective follow-ups against registered assets:
+
+- **Finding context:** every program is linked to an asset and records the finding/observation that triggered the follow-up. An optional source reference can capture an SAP notification number, TML ID, or inspection reference.
+- **Corrective work:** a required work description explains the action to be performed.
+- **Responsibility and deadline:** a required PIC (person or team) and target completion date are stored with each program.
+- **Execution status:** records use the controlled values `Planned`, `In Progress`, `Completed`, `On Hold`, or `Cancelled`. Overdue open programs are highlighted in the register.
+- **Access and persistence:** Admin and Inspector roles can create and update programs through server-protected APIs; Viewer remains read-only and cannot open the Work programs page. Records are stored in Neon and retain creator/updater metadata.
+- **Asset integrity:** the work-program asset relationship uses the canonical `assets.asset_id` and follows approved asset-ID changes through the foreign-key cascade established by migration 005.
+
+The current workflow captures the finding description and optional source reference supplied by the user. It does not claim automatic SAP finding synchronization because the existing inspection sources do not expose a single shared finding identifier to this workflow.
+
+**Database-owner step:** after migrations 001–006 and authentication migration 004 are present on the same Neon branch used by Vercel, execute the complete `database/migrations/007_work_programs.sql` in Neon SQL Editor. No new Vercel environment variable is required. Follow [US-17 Database and Vercel Owner Checklist](docs/US17_DATABASE_VERCEL_OWNER_CHECKLIST.md) for the migration sequence, schema verification, and smoke tests.
 
 ### US-12 asset data management
 
