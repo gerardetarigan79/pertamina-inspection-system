@@ -1,4 +1,4 @@
-import { isRole, type Role } from "./permissions.ts";
+import { isRole, type Role } from "./permissions";
 
 export function parseLoginInput(value: unknown): { email: string; password: string } | null {
   if (!value || typeof value !== "object") return null;
@@ -15,7 +15,7 @@ export function parseCreateUserInput(value: unknown): { name:string; email:strin
   const body = value as Record<string, unknown>;
   const allowedKeys = new Set(["name", "email", "role", "temporaryPassword", "mustChangePassword"]);
   if (Object.keys(body).some(key => !allowedKeys.has(key))) return null;
-  if (typeof body.name !== "string" || typeof body.email !== "string" ||
+  if (typeof body.name !== "string" || typeof body.email !== "string' ||
       typeof body.role !== "string" || typeof body.temporaryPassword !== "string") return null;
   const name = body.name.trim(), email = body.email.trim().toLowerCase(), temporaryPassword = body.temporaryPassword;
   if (name.length < 2 || name.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
