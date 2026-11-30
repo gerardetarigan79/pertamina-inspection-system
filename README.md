@@ -152,7 +152,7 @@ US-02 introduces **no additional database migration, database column, or Vercel 
 3. The initial administrator can create user accounts and assign `admin`, `inspector`, or `viewer` roles from **User management**. No manual SQL role updates are required for subsequent accounts.
 4. Review role assignments with the system owner before granting operational permissions. Only assign `admin` to trusted administrators.
 
-## Arka data workflows
+## Data import workflows
 
 - CSV import type selection for pipeline inspections or corrosion monitoring, with matching templates, previews, server-side validation, unit normalization, and Neon persistence
 - Manual pipeline inspection entry through **New record**
