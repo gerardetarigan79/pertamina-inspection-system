@@ -10,6 +10,7 @@ export const PERMISSIONS = [
   "manage_work_programs",
   "manage_users",
   "view_system_health",
+  "manage_assets",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -28,7 +29,6 @@ export function rolesForPermission(permission: Permission): Role[] {
 export function isRole(value: unknown): value is Role {
   return typeof value === "string" && (ROLES as readonly string[]).includes(value);
 }
- feat/us02-role-based-page-protection
 
 
 /**
@@ -54,6 +54,8 @@ export const ACTION_PERMISSIONS: Readonly<Record<string, Permission>> = {
   "delete_monitoring_record": "write_monitoring",
   "manage_users": "manage_users",
   "view_system_health": "view_system_health",
+  "create_asset": "manage_assets",
+  "update_asset": "manage_assets",
   "export_reports": "review_alerts",
   "save_reports_pdf": "review_alerts",
 };
@@ -76,5 +78,3 @@ export function routePermission(pathname: string): Permission {
   if (pathname === "/admin" || pathname.startsWith("/admin/")) return "manage_users";
   return "read_workspace";
 }
-
- main
