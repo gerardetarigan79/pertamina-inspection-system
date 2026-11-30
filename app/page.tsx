@@ -2,7 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+ feat/us02-role-based-page-protection
+import { canAccessPage, canPerformAction, hasPermission } from "./lib/permissions";
+
 import { hasPermission } from "./lib/permissions";
+ main
 import {
   Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, Bell, CalendarDays, CheckCircle2, ChevronDown, ChevronRight,
   CircleHelp, Command, Database, FileSpreadsheet, Filter, Gauge, Layers3,
@@ -104,7 +108,13 @@ const [assetsError, setAssetsError] = useState("");
   })), [assets]);
 
   const notify = (message: string) => { setNotice(message); window.setTimeout(() => setNotice(""), 2800); };
-  const title = active === "Overview" ? "Overview" : active;
+  const visibleNavGroups = currentUser
+    ? navGroups
+        .map(group => ({ ...group, items: group.items.filter(item => canAccessPage(currentUser.role, item.name)) }))
+        .filter(group => group.items.length > 0)
+    : [];
+  const activePage = currentUser && canAccessPage(currentUser.role, active) ? active : "Overview";
+  const title = activePage === "Overview" ? "Overview" : activePage;
   return (
     <main className="app-shell">
       <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`}>
@@ -115,7 +125,11 @@ const [assetsError, setAssetsError] = useState("");
         </div>
         <div className="workspace-switch"><div className="workspace-avatar">P</div><div className="workspace-copy"><strong>Pertamina Hulu Mahakam</strong><span>Inspection workspace</span></div><ChevronDown size={15}/></div>
         <div className="nav-scroll">
+ feat/us02-role-based-page-protection
+          {currentUser ? visibleNavGroups.map(group => <div className="nav-group" key={group.label}><div className="nav-label">{group.label}</div>{group.items.map(item => <button key={item.name} className={`nav-item ${activePage === item.name ? "active" : ""}`} onClick={() => { if (!canAccessPage(currentUser.role, item.name)) return; setActive(item.name); setSidebarOpen(false); }}><item.icon size={17}/><span>{item.name}</span>{item.name === "Data integration" && <span className="nav-dot"/>}</button>)}</div>) : <div className="nav-label">Loading access permissions…</div>}
+
           {navGroups.map(group => <div className="nav-group" key={group.label}><div className="nav-label">{group.label}</div>{group.items.map(item => <button key={item.name} className={`nav-item ${active === item.name ? "active" : ""}`} onClick={() => { setActive(item.name); setSidebarOpen(false); }}><item.icon size={17}/><span>{item.name}</span>{item.name === "Data integration" && <span className="nav-dot"/>}</button>)}</div>)}
+ main
           {currentUser && hasPermission(currentUser.role, "manage_users") && <button className="nav-item" onClick={() => router.push("/admin/users")}><ShieldCheck size={17}/><span>User management</span></button>}
         </div>
         <div className="sidebar-bottom">
@@ -133,11 +147,11 @@ const [assetsError, setAssetsError] = useState("");
         </header>
 
         <div className="page-content">
-          <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-line"/> ASSET INTEGRITY / COMMAND CENTER</div><h1>{title === "Overview" ? <>Asset integrity overview<span className="wave">.</span></> : title}</h1><p className="page-subtitle">{active === "Overview" ? "A consolidated view of asset health, inspection activity, and operating conditions." : `Explore and manage ${active.toLowerCase()} across the inspection workspace.`}</p></div></div>
+          <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-line"/> ASSET INTEGRITY / COMMAND CENTER</div><h1>{title === "Overview" ? <>Asset integrity overview<span className="wave">.</span></> : title}</h1><p className="page-subtitle">{activePage === "Overview" ? "A consolidated view of asset health, inspection activity, and operating conditions." : `Explore and manage ${activePage.toLowerCase()} across the inspection workspace.`}</p></div></div>
 
           <div className="filter-row"><div className="filter-context"><span className="live-indicator"/> DATABASE-BACKED WORKSPACE <span className="filter-separator">/</span> <span>Values retrieved from Neon</span></div><div className="filters"><label className="select-wrap"><Filter size={14}/><select aria-label="Facility type" value={department} onChange={e => setDepartment(e.target.value)}><option value="All departments">All facility types</option><option value="Pipeline">Pipeline</option><option value="Surface Facility">Surface Facility</option></select><ChevronDown size={13}/></label><label className="select-wrap"><CalendarDays size={14}/><select value={period} onChange={e => setPeriod(e.target.value)}><option>Last 30 days</option><option>Last 7 days</option><option>Last 90 days</option></select><ChevronDown size={13}/></label></div></div>
 
-          {active === "Overview" ? <UnifiedInsightsView department={department} notify={notify}/> : active === "Reports" ? <UnifiedInsightsView department={department} notify={notify}/> : active === "Asset register" ? (
+          {activePage === "Overview" ? <UnifiedInsightsView department={department} notify={notify} canExport={!!currentUser && canPerformAction(currentUser.role, "export_reports")}/> : activePage === "Reports" ? <UnifiedInsightsView department={department} notify={notify} canExport={!!currentUser && canPerformAction(currentUser.role, "export_reports")}/> : activePage === "Asset register" ? (
   <section className="panel table-panel">
 
     <div className="panel-heading table-heading">
@@ -238,10 +252,10 @@ const [assetsError, setAssetsError] = useState("");
     </div>
 
   </section>
-) : active === "Production data" ? <ProductionView assets={registeredAssets} department={department} period={period} notify={notify}/>
-          : active === "Inspection records" ? (department === "Pipeline" ? <InspectionImport knownAssetIds={assets.map(a => a.asset_id)} onImported={n => notify(`${n} pipeline inspection records saved to Neon.`)}/> : <InspectionView assets={registeredAssets} department={department} period={period} notify={notify}/>)          : active === "Corrosion monitoring" ? <MonitoringView assets={registeredAssets} department={department} notify={notify}/>
-          : active === "Asset condition" ? <AssetConditionView assets={registeredAssets} assetsLoading={assetsLoading} assetsError={assetsError} department={department} period={period} notify={notify} initialCondition="All" onBack={() => setActive("Overview")}/>
-          : <section className="panel placeholder-panel"><div className="placeholder-icon"><Command size={25}/></div><div className="panel-kicker">{active.toUpperCase()}</div><h2>{active} workspace</h2><p>This section is not connected to an active backend workflow yet. No sample records are generated for this view.</p><button className="button button-primary" onClick={() => setActive("Overview")}>Back to overview</button></section>}
+) : activePage === "Production data" ? <ProductionView assets={registeredAssets} department={department} period={period} notify={notify}/>
+          : activePage === "Inspection records" ? (department === "Pipeline" ? <InspectionImport knownAssetIds={assets.map(a => a.asset_id)} canImport={!!currentUser && canPerformAction(currentUser.role, "import_pipeline_inspections")} onImported={n => notify(`${n} pipeline inspection records saved to Neon.`)}/> : <InspectionView assets={registeredAssets} department={department} period={period} notify={notify}/>)          : activePage === "Corrosion monitoring" ? <MonitoringView assets={registeredAssets} department={department} canWrite={!!currentUser && canPerformAction(currentUser.role, "create_monitoring_record")} notify={notify}/>
+          : activePage === "Asset condition" ? <AssetConditionView assets={registeredAssets} assetsLoading={assetsLoading} assetsError={assetsError} department={department} period={period} notify={notify} initialCondition="All" onBack={() => setActive("Overview")}/>
+          : <section className="panel placeholder-panel"><div className="placeholder-icon"><Command size={25}/></div><div className="panel-kicker">{activePage.toUpperCase()}</div><h2>{activePage} workspace</h2><p>This section is not connected to an active backend workflow yet. No sample records are generated for this view.</p><button className="button button-primary" onClick={() => setActive("Overview")}>Back to overview</button></section>}
           <footer className="footer"><span>PHM INTELLIGENCE <span className="footer-sep">/</span> INTERNAL WORKSPACE</span><span>Database-backed workspace · Neon records</span><span>v0.1.0</span></footer>
         </div>
       </section>

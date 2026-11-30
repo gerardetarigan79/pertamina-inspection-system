@@ -28,3 +28,53 @@ export function rolesForPermission(permission: Permission): Role[] {
 export function isRole(value: unknown): value is Role {
   return typeof value === "string" && (ROLES as readonly string[]).includes(value);
 }
+ feat/us02-role-based-page-protection
+
+
+/**
+ * Page access is separate from API access: these rules control what appears in
+ * the workspace navigation. API handlers still enforce permissions server-side.
+ */
+export const PAGE_PERMISSIONS: Readonly<Record<string, Permission>> = {
+  "Overview": "read_workspace",
+  "Asset register": "read_workspace",
+  "Inspection records": "read_workspace",
+  "Corrosion monitoring": "read_workspace",
+  "Production data": "read_workspace",
+  "Asset condition": "read_workspace",
+  "Data integration": "import_data",
+  "Reports": "review_alerts",
+  "Work programs": "manage_work_programs",
+  "User management": "manage_users",
+};
+
+export const ACTION_PERMISSIONS: Readonly<Record<string, Permission>> = {
+  "import_pipeline_inspections": "import_data",
+  "create_monitoring_record": "write_monitoring",
+  "delete_monitoring_record": "write_monitoring",
+  "manage_users": "manage_users",
+  "view_system_health": "view_system_health",
+  "export_reports": "review_alerts",
+  "save_reports_pdf": "review_alerts",
+};
+
+export function canAccessPage(role: Role, page: string): boolean {
+  const permission = PAGE_PERMISSIONS[page];
+  return permission !== undefined && hasPermission(role, permission);
+}
+
+export function canPerformAction(role: Role, action: string): boolean {
+  const permission = ACTION_PERMISSIONS[action];
+  return permission !== undefined && hasPermission(role, permission);
+}
+
+/**
+ * Every authenticated page defaults to read_workspace. Account administration
+ * is the only currently privileged route subtree.
+ */
+export function routePermission(pathname: string): Permission {
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) return "manage_users";
+  return "read_workspace";
+}
+
+ main
