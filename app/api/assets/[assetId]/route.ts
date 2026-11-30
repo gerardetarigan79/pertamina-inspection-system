@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requirePermission } from "../../../lib/auth";
 import { getSql } from "../../../lib/db";
 import { parseAssetChangeInput } from "../../../lib/asset-validation";
+import { isMissingAuditSchema } from "../../../lib/audit-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -12,12 +13,6 @@ function isUniqueViolation(error: unknown): boolean {
     (typeof value.message === "string" && /duplicate key|unique constraint/i.test(value.message));
 }
 
-function isMissingAuditSchema(error: unknown): boolean {
-  if (!error || typeof error !== "object") return false;
-  const value = error as { code?: unknown; message?: unknown };
-  return value.code === "42P01" || value.code === "42703" ||
-    (typeof value.message === "string" && /data_change_history|asset_uid/i.test(value.message));
-}
 function hasForeignKeyViolation(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   return (error as { code?: unknown }).code === "23503";
