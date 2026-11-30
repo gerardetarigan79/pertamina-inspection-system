@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
-  AlertTriangle, CalendarClock, CheckCircle2, Clock3, ClipboardCheck,
+  AlertTriangle, CheckCircle2, ClipboardCheck,
   Pencil, Plus, Search, X,
 } from "lucide-react";
 
