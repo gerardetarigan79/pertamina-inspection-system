@@ -1,11 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import LineChart from "./LineChart";
-import { Activity, AlertTriangle, FileSpreadsheet, Printer, Search, ShieldCheck, X } from "lucide-react";
-import { buildAssetConditions, CONDITION_RULE, type AssetCondition } from "../lib/condition";
-import type { InspectionRecord, RegisteredAsset } from "../lib/types";
+import { Activity, AlertTriangle, ArrowRight, FileSpreadsheet, Printer, Search, ShieldCheck, X } from "lucide-react";
+import { attachReviews, countByStatus, evaluateAlerts } from "../lib/alerts";
+import { buildAssetConditions, CONDITION_RULE } from "../lib/condition";
+import { normalizeAsset, normalizeProduction } from "../lib/normalize";
+import type { InspectionRecord, ProductionRecord, RegisteredAsset } from "../lib/types";
+import { useAlertReviews } from "../lib/useAlertReviews";
+import { useAllInspections } from "../lib/useAllInspections";
+import { LevelPill, ReviewPill, formatDateTime } from "./AlertPills";
 
 type Asset = {
   asset_id: string;
@@ -21,16 +26,21 @@ type Asset = {
   last_inspection_date: string | null;
 };
 type Inspection = InspectionRecord;
-type Production = { assetId: string; date: string; pressure: number; temperature: number; gas: number; water: number; oil: number };
+type Production = ProductionRecord;
 
 const dateLabel = (value: string) => new Date(value + "T00:00:00").toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 const csvCell = (value: unknown) => '"' + String(value ?? "").replace(/"/g, '""') + '"';
 const formatNumber = (value: number | null | undefined, digits = 2) => value == null || !Number.isFinite(Number(value)) ? "—" : Number(value).toFixed(digits);
 
-export default function UnifiedInsightsView({ department, notify, canExport = false }: { department: string; notify: (message: string) => void; canExport?: boolean }) {
+export default function UnifiedInsightsView({ department, notify, canExport = false, onOpenAlerts, onOpenAsset }: { department: string; notify: (message: string) => void; canExport?: boolean; onOpenAlerts: () => void; onOpenAsset: (assetId: string) => void }) {
   const [assets, setAssets] = useState<Asset[]>([]);
-  const [inspections, setInspections] = useState<Inspection[]>([]);
   const [production, setProduction] = useState<Production[]>([]);
+  const [loadedAt, setLoadedAt] = useState<Date | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const lookup = useMemo(() => assets.map(asset => ({ id: asset.asset_id, nominalThickness: asset.nominal_thickness })), [assets]);
+  const insp = useAllInspections(lookup);
+  const reviewStore = useAlertReviews();
+  const inspections: Inspection[] = insp.records;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState("");
@@ -42,38 +52,37 @@ export default function UnifiedInsightsView({ department, notify, canExport = fa
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
 
-  useEffect(() => {
-    let live = true;
-    (async () => {
-      try {
-        const [assetResponse, inspectionResponse, productionResponse] = await Promise.all([
-          fetch("/api/assets", { cache: "no-store" }),
-          fetch("/api/inspections", { cache: "no-store" }),
-          fetch("/api/production", { cache: "no-store" }),
-        ]);
-        if (!assetResponse.ok || !inspectionResponse.ok || !productionResponse.ok) {
-          throw new Error("Unable to load consolidated database records.");
-        }
-        const [assetPayload, inspectionPayload, productionPayload] = await Promise.all([
-          assetResponse.json(), inspectionResponse.json(), productionResponse.json(),
-        ]);
-        if (!assetPayload.success || !inspectionPayload.success || !productionPayload.success ||
-          !Array.isArray(assetPayload.data) || !Array.isArray(inspectionPayload.records) || !Array.isArray(productionPayload.records)) {
-          throw new Error("The database returned an incomplete response.");
-        }
-        if (live) {
-          setAssets(assetPayload.data as Asset[]);
-          setInspections(inspectionPayload.records as Inspection[]);
-          setProduction(productionPayload.records as Production[]);
-        }
-      } catch (cause) {
-        if (live) setError(cause instanceof Error ? cause.message : "Failed to load data.");
-      } finally {
-        if (live) setLoading(false);
+  // Assets and production are loaded here; inspections come from useAllInspections
+  // (consolidated records plus imported pipeline readings).
+  const loadBase = useCallback(async () => {
+    try {
+      const [assetResponse, productionResponse] = await Promise.all([
+        fetch("/api/assets", { cache: "no-store" }),
+        fetch("/api/production", { cache: "no-store" }),
+      ]);
+      if (!assetResponse.ok || !productionResponse.ok) throw new Error("Unable to load consolidated database records.");
+      const [assetPayload, productionPayload] = await Promise.all([assetResponse.json(), productionResponse.json()]);
+      if (!assetPayload.success || !productionPayload.success || !Array.isArray(assetPayload.data) || !Array.isArray(productionPayload.records)) {
+        throw new Error("The database returned an incomplete response.");
       }
-    })();
-    return () => { live = false; };
+      // Neon returns NUMERIC columns as strings, so convert them once here.
+      setAssets((assetPayload.data as Asset[]).map(normalizeAsset));
+      setProduction((productionPayload.records as Production[]).map(normalizeProduction));
+      setLoadedAt(new Date());
+      setError("");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Failed to load data.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => { void loadBase(); }, [loadBase]);
+
+  const refresh = async () => {
+    setRefreshing(true);
+    try { await Promise.all([loadBase(), insp.reload(), reviewStore.reload()]); notify("Dashboard data refreshed from Neon."); } finally { setRefreshing(false); }
+  };
 
   const assetTypeOptions = useMemo(
     () => [...new Set(assets.map(asset => asset.asset_type?.trim()).filter((value): value is string => Boolean(value)))].sort(),
@@ -149,13 +158,16 @@ export default function UnifiedInsightsView({ department, notify, canExport = fa
     () => buildAssetConditions(filteredInspections, registeredAssets),
     [filteredInspections, registeredAssets],
   );
+  // One alert per asset (latest inspection in the selected range); reviews are kept in Neon.
   const alerts = useMemo(
-    () => assetConditions
-      .filter(condition => condition.condition === "Critical" || condition.condition === "Attention" || condition.condition === "Monitoring")
-      .sort((a, b) => (b.wallLossPct ?? 0) - (a.wallLossPct ?? 0)),
-    [assetConditions],
+    () => attachReviews(evaluateAlerts(filteredInspections, registeredAssets, CONDITION_RULE), reviewStore.reviews),
+    [filteredInspections, registeredAssets, reviewStore.reviews],
   );
-  const highRiskCount = alerts.filter(item => item.condition === "Critical" || item.condition === "Attention").length;
+  const alertTotals = useMemo(() => countByStatus(alerts), [alerts]);
+  const highRiskCount = alerts.filter(item => item.level === "Critical" || item.level === "Attention").length;
+  const openAlerts = alerts.filter(item => item.status === "Open");
+  const latestInspectionDate = useMemo(() => inspections.reduce((latest, r) => (r.date > latest ? r.date : latest), ""), [inspections]);
+  const latestProductionDate = useMemo(() => production.reduce((latest, r) => (r.date > latest ? r.date : latest), ""), [production]);
   const selectedCondition = assetConditions.find(item => item.asset.id === selectedAsset?.asset_id);
 
   const clearFilters = () => {
@@ -191,8 +203,9 @@ export default function UnifiedInsightsView({ department, notify, canExport = fa
     notify("CSV evaluation exported.");
   };
 
-  if (loading) return <section className="panel"><div className="empty-state">Loading consolidated asset, inspection and production data…</div></section>;
+  if (loading || !insp.ready) return <section className="panel"><div className="empty-state">Loading consolidated asset, inspection and production data…</div></section>;
   if (error) return <section className="panel"><div className="empty-state" role="alert">{error}</div></section>;
+  if (insp.error) return <section className="panel"><div className="empty-state" role="alert">Unable to load inspection records from Neon: {insp.error}</div></section>;
 
   return (
     <div className="insights-page">
@@ -209,6 +222,41 @@ export default function UnifiedInsightsView({ department, notify, canExport = fa
           <InsightMetric label="Inspection records in range" value={filteredInspections.length} icon={<ShieldCheck size={18} />} />
           <InsightMetric label="Production readings in range" value={filteredProduction.length} icon={<Activity size={18} />} />
           <InsightMetric label="High-risk assets" value={highRiskCount} icon={<AlertTriangle size={18} />} />
+        </div>
+      </section>
+
+      <section className="panel" style={{ padding: 22, marginBottom: 18 }} aria-label="Open alerts and data status">
+        <div className="panel-heading" style={{ alignItems: "flex-start", gap: 16, flexWrap: "wrap" }}>
+          <div><div className="panel-kicker">US-15 / FINDINGS AND DATA STATUS</div><h2>Open alerts</h2><p>Alerts raised from the latest inspections that nobody has reviewed yet</p></div>
+          <div className="pill-row">
+            <button className="button button-outline" type="button" onClick={() => void refresh()} disabled={refreshing}>{refreshing ? "Refreshing…" : "Refresh data"}</button>
+            <button className="button button-primary" type="button" onClick={onOpenAlerts}>Go to alerts <ArrowRight size={14} /></button>
+          </div>
+        </div>
+        <div className="metric-grid" style={{ marginTop: 16 }}>
+          <InsightMetric label="Open alerts" value={alertTotals.open} icon={<AlertTriangle size={18} />} />
+          <InsightMetric label="Open Critical" value={alertTotals.openCritical} icon={<AlertTriangle size={18} />} />
+          <InsightMetric label="Reviewed" value={alertTotals.reviewed} icon={<ShieldCheck size={18} />} />
+          <InsightMetric label="Last refreshed" value={(insp.loadedAt ?? loadedAt)?.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) ?? "—"} icon={<Activity size={18} />} />
+        </div>
+        <div className="content-grid" style={{ marginTop: 16 }}>
+          <div className="table-scroll"><div className="panel-kicker">LATEST FINDINGS</div>
+            <table><thead><tr><th>ASSET</th><th>LEVEL</th><th>WALL LOSS</th><th>INSPECTED</th><th /></tr></thead><tbody>
+              {openAlerts.slice(0, 5).map(item => <tr key={item.key}><td><div className="asset-name">{item.assetName}</div><div className="asset-id">{item.assetId}</div></td><td><LevelPill level={item.level} /></td><td className="numeric">{item.wallLossPct.toFixed(1)}%</td><td className="date-cell">{dateLabel(item.inspectionDate)}</td><td className="row-actions"><button className="mini-button" type="button" onClick={() => onOpenAsset(item.assetId)}>Asset detail <ArrowRight size={12} /></button></td></tr>)}
+            </tbody></table>
+            {openAlerts.length === 0 && <div className="empty-state">{alerts.length ? "Every alert in the selected filters has been reviewed." : "No asset currently meets a screening threshold for the selected filters."}</div>}
+            {openAlerts.length > 5 && <button className="back-link" type="button" onClick={onOpenAlerts}>View all {openAlerts.length} open alerts</button>}
+          </div>
+          <div className="table-scroll"><div className="panel-kicker">DATA SOURCES</div>
+            <table><thead><tr><th>SOURCE</th><th className="num-h">RECORDS</th><th>LATEST DATA</th></tr></thead><tbody>
+              <tr><td>Registered assets · Neon</td><td className="numeric">{assets.length}</td><td className="date-cell">—</td></tr>
+              <tr><td>Inspection records · Neon{insp.importedPipelineRecords ? ` (incl. ${insp.importedPipelineRecords} imported pipeline)` : ""}</td><td className="numeric">{inspections.length}</td><td className="date-cell">{latestInspectionDate ? dateLabel(latestInspectionDate) : "—"}</td></tr>
+              <tr><td>Production readings · Neon</td><td className="numeric">{production.length}</td><td className="date-cell">{latestProductionDate ? dateLabel(latestProductionDate) : "—"}</td></tr>
+              <tr><td>Alert reviews · Neon</td><td className="numeric">{reviewStore.error ? "—" : reviewStore.reviews.length}</td><td className="date-cell">{reviewStore.reviews[0] ? formatDateTime(reviewStore.reviews[0].reviewedAt) : "—"}</td></tr>
+            </tbody></table>
+            {reviewStore.error && <div className="sync-error" role="alert">{reviewStore.error}</div>}
+            {insp.pipelineError && <div className="sync-error" role="alert">{insp.pipelineError}</div>}
+          </div>
         </div>
       </section>
 
@@ -322,12 +370,12 @@ export default function UnifiedInsightsView({ department, notify, canExport = fa
 
       <section className="panel" style={{ padding: 22 }}>
         <div className="panel-heading">
-          <div><div className="panel-kicker">US-07 / THICKNESS SCREENING</div><h2>Assets requiring review</h2><p>Automatic flags are calculated from the latest inspection campaign in the selected date range. Current project screening thresholds: Monitoring ≥ {CONDITION_RULE.monitoring}%, Attention ≥ {CONDITION_RULE.attention}%, Critical ≥ {CONDITION_RULE.critical}% wall loss.</p></div>
+          <div><div className="panel-kicker">US-07 / THICKNESS SCREENING</div><h2>Assets requiring review</h2><p>Flags are calculated from the latest inspection in the selected date range. Current project screening thresholds: Monitoring ≥ {CONDITION_RULE.monitoring}%, Attention ≥ {CONDITION_RULE.attention}%, Critical ≥ {CONDITION_RULE.critical}% wall loss.</p></div>
           <span className="attention-number">{alerts.length.toString().padStart(2, "0")}</span>
         </div>
-        <div className="rule-note inline"><AlertTriangle size={15} /><div><strong>Engineering approval required</strong><span>These are provisional wall-loss screening thresholds already present in the project logic. They are not a verified minimum allowable thickness, remaining strength limit, or operational safety criterion. Confirm thresholds with the corrosion/inspection engineer before operational use. Screening uses inspection records returned by the current SAP inspection endpoint; pipeline records are not yet included in this calculation.</span></div></div>
-        <div className="table-scroll"><table><thead><tr><th>ASSET</th><th>AREA</th><th>LATEST INSPECTION</th><th>LOWEST THICKNESS</th><th>NOMINAL</th><th>WALL LOSS</th><th>SCREENING STATUS</th></tr></thead><tbody>
-          {alerts.map((item: AssetCondition) => <tr key={item.asset.id}><td><div className="asset-name">{item.asset.name}</div><div className="asset-id">{item.asset.id}</div></td><td>{item.asset.area}</td><td>{item.latestDate ? dateLabel(item.latestDate) : "—"}</td><td>{formatNumber(item.minThicknessMm)} mm</td><td>{formatNumber(item.nominalMm)} mm</td><td>{item.wallLossPct == null ? "—" : `${item.wallLossPct.toFixed(1)}%`}</td><td><span className={`status-pill cond-pill ${item.condition.toLowerCase()}`}><i />{item.condition === "Critical" ? "Critical review" : item.condition === "Attention" ? "Attention" : "Monitor"}</span></td></tr>)}
+        <div className="rule-note inline"><AlertTriangle size={15} /><div><strong>Engineering approval required</strong><span>These are provisional wall-loss screening thresholds. They are not a verified minimum allowable thickness, remaining strength limit, or operational safety criterion. Confirm them with the corrosion/inspection engineer and the partner before operational use. Screening uses every inspection record stored in Neon, including imported pipeline readings for assets with a nominal thickness in the register.</span></div></div>
+        <div className="table-scroll"><table><thead><tr><th>ASSET</th><th>AREA</th><th>LATEST INSPECTION</th><th>LOWEST THICKNESS</th><th>NOMINAL</th><th>WALL LOSS</th><th>LEVEL</th><th>REVIEW</th><th /></tr></thead><tbody>
+          {alerts.map(item => <tr key={item.key}><td><div className="asset-name">{item.assetName}</div><div className="asset-id">{item.assetId}</div></td><td>{item.area}</td><td>{dateLabel(item.inspectionDate)}</td><td>{formatNumber(item.measuredMm)} mm</td><td>{formatNumber(item.nominalMm)} mm</td><td>{item.wallLossPct.toFixed(1)}%</td><td><LevelPill level={item.level} /></td><td><ReviewPill status={item.status} /></td><td className="row-actions"><button className="mini-button" type="button" onClick={() => onOpenAsset(item.assetId)}>Asset detail <ArrowRight size={12} /></button></td></tr>)}
         </tbody></table>{alerts.length === 0 && <div className="empty-state">No inspection records currently meet a screening threshold for the selected filters.</div>}</div>
       </section>
       <p className="demo-note" style={{ marginTop: 12 }}>This view displays records currently stored in Neon. External SAP PM and Direct Viewer connectors are not configured by this application; no simulated source records are generated.</p>
