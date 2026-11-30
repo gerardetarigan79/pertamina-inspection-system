@@ -90,6 +90,8 @@ The Asset register correction workflow records the reason, old and new values, a
 
 **Database-owner step:** after migrations 001–005 and 004_authentication.sql have been applied to the target Neon branch, run the full `database/migrations/006_data_change_history.sql` in Neon SQL Editor. It adds `assets.asset_uid`, backfills existing assets, creates the `data_change_history` table and indexes, and installs triggers to protect the stable asset identity and append-only audit events. It does not delete or rewrite existing asset/source records. No new Vercel environment variable is required; the app continues to use `DATABASE_URL` and `AUTH_SECRET`.
 
+For the complete migration preflight, exact Neon execution order, Vercel environment checklist, and post-deployment smoke tests, follow [US-14 Database and Vercel Owner Checklist](docs/US14_DATABASE_VERCEL_OWNER_CHECKLIST.md).
+
 ### US-12 asset data management
 
 The **Asset register** page supports administrator-only asset creation and editing:
