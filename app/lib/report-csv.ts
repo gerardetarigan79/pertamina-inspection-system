@@ -121,7 +121,6 @@ export function buildReportRows(input: ReportInput): unknown[][] {
     ...input.production.map(p => [p.assetId, p.readings, p.latestDate, fixed(p.avgPressure, 1), fixed(p.latestOil, 0)]),
     [],
     ["CORROSION MITIGATION AND MONITORING"],
-    ["Asset ID", "Date", "Workflow", "Coupon", "Exposure (days)", "Coupon weight loss (mg)", "Loss rate (mg/day)", "Inhibitor", "Injected (L)", "Injection rate (L/day)", "Sampling point", "pH", "Chloride (mg/L)", "Dissolved iron (mg/L)", "Scope", "Reference electrode", "Potential (mV)", "Chainage (m)", "TR output voltage (V)", "TR output current (A)", "Notes"],
     ...input.monitoring.map(m => {
       const lossMg = m.couponInitialG === null || m.couponFinalG === null ? null : (m.couponInitialG - m.couponFinalG) * 1000;
       return [
