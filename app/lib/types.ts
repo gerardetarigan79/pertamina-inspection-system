@@ -46,6 +46,7 @@ export type InspectionRecord = {
  */
 export type MonitoringRecord = {
   id: string;
+  workflow: import("./monitoring").FormValues["workflow"];
   assetId: string;
   date: string; // YYYY-MM-DD
   couponId: string;
@@ -57,6 +58,9 @@ export type MonitoringRecord = {
   injectionRateLpd: number; // measured injection rate, L/day
   notes: string;
   source: string;
+  samplingPoint?: string | null; ph?: number | null; chlorideMgL?: number | null; dissolvedIronMgL?: number | null;
+  scope?: string | null; referenceElectrode?: string | null; potentialMv?: number | null; chainageM?: number | null;
+  outputVoltageV?: number | null; outputCurrentA?: number | null;
 };
 
 /** Raw payload contracts for configured external source adapters. */
