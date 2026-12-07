@@ -91,6 +91,8 @@ export async function POST(request: NextRequest) {
     const optionalMeasurements = ["ph", "chlorideMgL", "dissolvedIronMgL", "potentialMv", "chainageM", "outputVoltageV", "outputCurrentA"] as const;
     const measurements = Object.fromEntries(optionalMeasurements.map(key => [key, payload[key] == null || payload[key] === "" ? null : Number(payload[key])]));
     if (Object.values(measurements).some(value => value !== null && !Number.isFinite(value))) return NextResponse.json({ success: false, message: "Measurements must contain valid numbers." }, { status: 400 });
+    if (workflow === "Water sampling" && String(payload.samplingPoint ?? "").trim().length > 100) return NextResponse.json({ success: false, message: "Sampling point is too long." }, { status: 400 });
+    if (["Cathodic Potential Reading", "Close Interval Potential Reading"].includes(workflow) && String(payload.referenceElectrode ?? "").trim().length > 60) return NextResponse.json({ success: false, message: "Reference electrode is too long." }, { status: 400 });
     if (measurements.ph !== null && (measurements.ph < 0 || measurements.ph > 14)) return NextResponse.json({ success: false, message: "pH must be between 0 and 14." }, { status: 400 });
     if (["chlorideMgL", "dissolvedIronMgL", "chainageM", "outputVoltageV", "outputCurrentA"].some(key => measurements[key as keyof typeof measurements] !== null && measurements[key as keyof typeof measurements]! < 0)) return NextResponse.json({ success: false, message: "Concentration, chainage, voltage and current must be non-negative." }, { status: 400 });
     if ((workflow === "Cathodic Potential Reading" && !["Process Plant", "Structure"].includes(String(payload.scope))) ||
