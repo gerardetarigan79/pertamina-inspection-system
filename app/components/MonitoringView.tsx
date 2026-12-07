@@ -22,6 +22,7 @@ const SERIES = [
   { key: "loss", label: "Coupon weight loss", unit: "mg/day", digits: 2 },
   { key: "rate", label: "Injection rate", unit: "L/day", digits: 1 },
   { key: "volume", label: "Injected volume", unit: "L", digits: 1 },
+  { key: "potential", label: "Cathodic potential", unit: "mV", digits: 1 },
 ] as const;
 type SeriesKey = (typeof SERIES)[number]["key"];
 
@@ -107,7 +108,7 @@ export default function MonitoringView({ assets, department, notify, canWrite = 
 
   const assetRecords = useMemo(() => scoped.filter(r => r.assetId === selected && r.workflow === "Corrosion Coupon Reading").sort((a, b) => a.date.localeCompare(b.date)), [scoped, selected]);
   const points = useMemo(
-    () => assetRecords.map(r => ({ date: r.date, value: seriesKey === "loss" ? lossRateMgPerDay(r) : seriesKey === "rate" ? r.injectionRateLpd : r.injectedL })),
+    () => assetRecords.map(r => ({ date: r.date, value: seriesKey === "loss" ? lossRateMgPerDay(r) : seriesKey === "rate" ? r.injectionRateLpd : seriesKey === "volume" ? r.injectedL : (r.potentialMv ?? 0) })),
     [assetRecords, seriesKey],
   );
   const assetStats = useMemo(() => {
