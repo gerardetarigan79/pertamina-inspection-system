@@ -103,7 +103,7 @@ export function validate(v: FormValues, existing: MonitoringRecord[], assets: re
     setNumberError("chainageM", v.chainageM, "Chainage", 0);
     if (!v.chainageM.trim()) e.chainageM = "Pipeline chainage is required.";
     if (!v.potentialMv.trim()) e.potentialMv = "Potential is required.";
-    else e.potentialMv = numberError(v.potentialMv, "Potential");
+    else setNumberError("potentialMv", v.potentialMv, "Potential");
   }
   if (v.workflow === "Transformer Rectifier Reading") {
     if (!v.outputVoltage.trim()) e.outputVoltage = "Output voltage is required.";
