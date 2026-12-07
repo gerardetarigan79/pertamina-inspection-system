@@ -285,7 +285,7 @@ export default function MonitoringView({ assets, department, notify, canWrite = 
         </div>
         <div className="table-scroll">
           <table>
-            <thead><tr><th>DATE</th><th>ASSET / ASSET ID</th><th>WORKFLOW</th><th>COUPON</th><th className="num-h">INITIAL (G)</th><th className="num-h">RETRIEVED (G)</th><th className="num-h">EXPOSURE (D)</th><th className="num-h">LOSS (MG)</th><th className="num-h">LOSS RATE (MG/DAY)</th><th>INHIBITOR</th><th className="num-h">INJECTED (L)</th><th className="num-h">INJ. RATE (L/DAY)</th><th>SOURCE</th>{canWrite && <th>ACTIONS</th>}</tr></thead>
+            <thead><tr><th>DATE</th><th>ASSET / ASSET ID</th><th>WORKFLOW</th><th>COUPON</th><th className="num-h">INITIAL (G)</th><th className="num-h">RETRIEVED (G)</th><th className="num-h">EXPOSURE (D)</th><th className="num-h">LOSS (MG)</th><th className="num-h">LOSS RATE (MG/DAY)</th><th>INHIBITOR</th><th className="num-h">INJECTED (L)</th><th className="num-h">INJ. RATE (L/DAY)</th><th>SAMPLE POINT</th><th className="num-h">pH</th><th className="num-h">CHLORIDE (MG/L)</th><th className="num-h">IRON (MG/L)</th><th>SCOPE</th><th>REFERENCE</th><th className="num-h">POTENTIAL (MV)</th><th className="num-h">CHAINAGE (M)</th><th className="num-h">TR VOLTAGE (V)</th><th className="num-h">TR CURRENT (A)</th><th>SOURCE</th>{canWrite && <th>ACTIONS</th>}</tr></thead>
             <tbody>
               {visible.map(r => { const a = getAsset(assets, r.assetId); return (
                 <tr key={r.id}>
@@ -295,6 +295,11 @@ export default function MonitoringView({ assets, department, notify, canWrite = 
                   <td className="numeric">{r.couponInitialG ? fmt(r.couponInitialG, 3) : "—"}</td><td className="numeric">{r.couponFinalG ? fmt(r.couponFinalG, 3) : "—"}</td><td className="numeric">{r.exposureDays > 1 ? r.exposureDays : "—"}</td>
                   <td className="numeric">{r.workflow === "Corrosion Coupon Reading" ? fmt(weightLossMg(r), 1) : "—"}</td><td className="numeric strong-cell">{r.workflow === "Corrosion Coupon Reading" ? fmt(lossRateMgPerDay(r), 2) : "—"}</td>
                   <td>{r.inhibitor || "—"}</td><td className="numeric">{r.workflow === "Corrosion Inhibitor Injection" ? fmt(r.injectedL, 1) : "—"}</td><td className="numeric">{r.workflow === "Corrosion Inhibitor Injection" ? fmt(r.injectionRateLpd, 1) : "—"}</td>
+                  <td>{r.samplingPoint || "—"}</td><td className="numeric">{r.ph === null || r.ph === undefined ? "—" : fmt(r.ph, 2)}</td>
+                  <td className="numeric">{r.chlorideMgL == null ? "—" : fmt(r.chlorideMgL, 2)}</td><td className="numeric">{r.dissolvedIronMgL == null ? "—" : fmt(r.dissolvedIronMgL, 2)}</td>
+                  <td>{r.scope || "—"}</td><td>{r.referenceElectrode || "—"}</td><td className="numeric">{r.potentialMv == null ? "—" : fmt(r.potentialMv, 1)}</td>
+                  <td className="numeric">{r.chainageM == null ? "—" : fmt(r.chainageM, 1)}</td><td className="numeric">{r.outputVoltageV == null ? "—" : fmt(r.outputVoltageV, 2)}</td>
+                  <td className="numeric">{r.outputCurrentA == null ? "—" : fmt(r.outputCurrentA, 2)}</td>
                   <td><span className={`discipline-tag ${r.source === "Form" ? "tag-new" : ""}`}>{r.source}</span></td>
                   {canWrite && <td className="row-actions">
                     {confirmId === r.id ? (
