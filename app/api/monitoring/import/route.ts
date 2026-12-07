@@ -71,9 +71,9 @@ export async function POST(request: NextRequest) {
       }
       const rows = await sql`
         INSERT INTO corrosion_monitoring
-          (asset_id, reading_date, coupon_id, coupon_initial_g, coupon_final_g,
+          (asset_id, reading_date, workflow_type, coupon_id, coupon_initial_g, coupon_final_g,
            exposure_days, inhibitor, injected_l, injection_rate_lpd, notes, source_system)
-        SELECT a.asset_id, ${date}::date, ${couponId}, ${initial}, ${final}, ${days},
+        SELECT a.asset_id, ${date}::date, 'Corrosion Coupon Reading', ${couponId}, ${initial}, ${final}, ${days},
                ${inhibitor}, ${injected}, ${rate}, ${notes}, 'CSV import'
         FROM assets a WHERE a.asset_id = ${assetId}
         ON CONFLICT (asset_id, reading_date, coupon_id) DO NOTHING
