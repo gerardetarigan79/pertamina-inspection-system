@@ -98,6 +98,11 @@ export async function POST(request: NextRequest) {
     if (workflow === "Close Interval Potential Reading" && measurements.chainageM === null) return NextResponse.json({ success: false, message: "Pipeline chainage is required." }, { status: 400 });
     if (["Cathodic Potential Reading", "Close Interval Potential Reading"].includes(workflow) && !String(payload.referenceElectrode ?? "").trim()) return NextResponse.json({ success: false, message: "Reference electrode is required." }, { status: 400 });
 
+    const requiredDepartment = workflow === "Close Interval Potential Reading"
+      ? "Pipeline"
+      : ["Cathodic Potential Reading", "Transformer Rectifier Reading"].includes(workflow)
+        ? "Surface Facility"
+        : null;
     const sql = getSql();
     const rows = await sql`
       INSERT INTO corrosion_monitoring
@@ -113,9 +118,15 @@ export async function POST(request: NextRequest) {
              ${measurements.outputVoltageV}, ${measurements.outputCurrentA}
       FROM assets a
       WHERE a.asset_id = ${assetId}
+        AND (${requiredDepartment}::text IS NULL OR a.department = ${requiredDepartment})
       RETURNING id::text AS id
     `;
-    if (!rows.length) return NextResponse.json({ success: false, message: "Asset ID was not found in the asset register." }, { status: 400 });
+    if (!rows.length) {
+      const message = requiredDepartment
+        ? `Selected workflow requires an asset in the ${requiredDepartment} department.`
+        : "Asset ID was not found in the asset register.";
+      return NextResponse.json({ success: false, message }, { status: 400 });
+    }
     return NextResponse.json({ success: true, id: rows[0].id }, { status: 201 });
   } catch (error) {
     console.error("Failed to save corrosion monitoring record:", error);
