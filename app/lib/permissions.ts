@@ -39,7 +39,7 @@ export const PAGE_PERMISSIONS: Readonly<Record<string, Permission>> = {
   "Overview": "read_workspace",
   "Asset register": "read_workspace",
   "Inspection records": "read_workspace",
-  "Corrosion monitoring": "read_workspace",
+  "Corrosion Mitigation and Monitoring": "read_workspace",
   "Production data": "read_workspace",
   "Asset condition": "read_workspace",
   "Alerts": "read_workspace",
