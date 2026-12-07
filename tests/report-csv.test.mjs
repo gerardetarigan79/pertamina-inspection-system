@@ -125,7 +125,7 @@ test("workflow report exports water sampling measurements without coupon math", 
     chlorideMgL: 120, dissolvedIronMgL: 0.5,
   }] }));
   const header = rows.findIndex(r => r[0] === "CORROSION MITIGATION AND MONITORING");
-  const row = rows[header + 2];
+  const row = rows[header + 1];
   assert.equal(row[2], "Water sampling");
   assert.equal(row[10], "WT-01");
   assert.equal(row[11], "7.20");
