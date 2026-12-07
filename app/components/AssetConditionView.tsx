@@ -66,7 +66,7 @@ export default function AssetConditionView({ assets: registeredAssets, assetsLoa
 
   return (
     <>
-      <button className="back-link" onClick={onBack}><ArrowLeft size={14} /> Back to overview</button>
+      <button className="back-link" onClick={onBack}><ArrowLeft size={14} /> Back to dashboard</button>
 
       {assetsError && <div className="sync-error" role="alert">{assetsError}</div>}
       {sourceError && <div className="sync-error" role="alert">Unable to load inspection or production records from Neon: {sourceError}</div>}
