@@ -112,14 +112,19 @@ export default function MonitoringView({ assets, department, notify, canWrite = 
   const potentialRecords = useMemo(() => scoped.filter(r => r.assetId === selected && r.potentialMv !== null && r.potentialMv !== undefined).sort((a, b) => a.date.localeCompare(b.date)), [scoped, selected]);
   const points = useMemo(() => {
     if (seriesKey === "potential") return potentialRecords.map(r => ({ date: r.date, value: r.potentialMv! }));
-    if (seriesKey === "rate") return injectionRecords.map(r => ({ date: r.date, value: r.injectionRateLpd }));
-    if (seriesKey === "volume") return injectionRecords.map(r => ({ date: r.date, value: r.injectedL }));
+    if (seriesKey === "rate") return injectionRecords
+      .filter((r): r is typeof r & { injectionRateLpd: number } => r.injectionRateLpd !== null && Number.isFinite(r.injectionRateLpd))
+      .map(r => ({ date: r.date, value: r.injectionRateLpd }));
+    if (seriesKey === "volume") return injectionRecords
+      .filter((r): r is typeof r & { injectedL: number } => r.injectedL !== null && Number.isFinite(r.injectedL))
+      .map(r => ({ date: r.date, value: r.injectedL }));
     return assetRecords.map(r => ({ date: r.date, value: lossRateMgPerDay(r) }));
   }, [assetRecords, injectionRecords, potentialRecords, seriesKey]);
   const assetStats = useMemo(() => {
     const first = assetRecords[0], last = assetRecords[assetRecords.length - 1];
     const firstLoss = first ? lossRateMgPerDay(first) : null, lastLoss = last ? lossRateMgPerDay(last) : null;
-    const avgRate = injectionRecords.length ? injectionRecords.reduce((s, r) => s + r.injectionRateLpd, 0) / injectionRecords.length : null;
+    const validRates = injectionRecords.map(r => r.injectionRateLpd).filter((rate): rate is number => rate !== null && Number.isFinite(rate));
+    const avgRate = validRates.length ? validRates.reduce((sum, rate) => sum + rate, 0) / validRates.length : null;
     return {
       lastLoss,
       change: firstLoss !== null && lastLoss !== null && firstLoss > 0 ? ((lastLoss - firstLoss) / firstLoss) * 100 : null,
@@ -139,7 +144,8 @@ export default function MonitoringView({ assets, department, notify, canWrite = 
     const couponItems = items.filter(r => r.workflow === "Corrosion Coupon Reading");
     const top = couponItems.reduce<(typeof items)[number] | null>((m, r) => (!m || lossRateMgPerDay(r) > lossRateMgPerDay(m) ? r : m), null);
     const injectionItems = items.filter(r => r.workflow === "Corrosion Inhibitor Injection");
-    const avgRate = injectionItems.length ? injectionItems.reduce((s, r) => s + r.injectionRateLpd, 0) / injectionItems.length : null;
+    const validRates = injectionItems.map(r => r.injectionRateLpd).filter((rate): rate is number => rate !== null && Number.isFinite(rate));
+    const avgRate = validRates.length ? validRates.reduce((sum, rate) => sum + rate, 0) / validRates.length : null;
     return { top, avgRate };
   }, [scoped]);
 
