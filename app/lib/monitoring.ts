@@ -82,30 +82,34 @@ export function validate(v: FormValues, existing: MonitoringRecord[], assets: re
     if (!Number.isFinite(n) || n < min || n > max) return `${name} must be a valid number between ${min} and ${max}.`;
     return undefined;
   };
+  const setNumberError = (key: keyof FormValues, value: string, name: string, min = -Infinity, max = Infinity) => {
+    const error = numberError(value, name, min, max);
+    if (error) e[key] = error;
+  };
   if (v.workflow === "Water sampling") {
     if (!v.samplingPoint.trim()) e.samplingPoint = "Sampling point is required.";
-    e.ph = numberError(v.ph, "pH", 0, 14);
-    e.chloride = numberError(v.chloride, "Chloride", 0);
-    e.iron = numberError(v.iron, "Dissolved iron", 0);
+    setNumberError("ph", v.ph, "pH", 0, 14);
+    setNumberError("chloride", v.chloride, "Chloride", 0);
+    setNumberError("iron", v.iron, "Dissolved iron", 0);
   }
   if (v.workflow === "Cathodic Potential Reading") {
     if (!v.referenceElectrode.trim()) e.referenceElectrode = "Reference electrode is required.";
     if (!v.potentialMv.trim()) e.potentialMv = "Potential is required.";
-    else e.potentialMv = numberError(v.potentialMv, "Potential");
+    else setNumberError("potentialMv", v.potentialMv, "Potential");
     if (!["Process Plant", "Structure"].includes(v.scope)) e.scope = "Choose Process Plant or Structure.";
   }
   if (v.workflow === "Close Interval Potential Reading") {
     if (!v.referenceElectrode.trim()) e.referenceElectrode = "Reference electrode is required.";
-    e.chainageM = numberError(v.chainageM, "Chainage", 0);
+    setNumberError("chainageM", v.chainageM, "Chainage", 0);
     if (!v.chainageM.trim()) e.chainageM = "Pipeline chainage is required.";
     if (!v.potentialMv.trim()) e.potentialMv = "Potential is required.";
     else e.potentialMv = numberError(v.potentialMv, "Potential");
   }
   if (v.workflow === "Transformer Rectifier Reading") {
     if (!v.outputVoltage.trim()) e.outputVoltage = "Output voltage is required.";
-    else e.outputVoltage = numberError(v.outputVoltage, "Output voltage", 0);
+    else setNumberError("outputVoltage", v.outputVoltage, "Output voltage", 0);
     if (!v.outputCurrent.trim()) e.outputCurrent = "Output current is required.";
-    else e.outputCurrent = numberError(v.outputCurrent, "Output current", 0);
+    else setNumberError("outputCurrent", v.outputCurrent, "Output current", 0);
     if (v.scope !== "Process Plant") e.scope = "Transformer rectifier readings are for Process Plant.";
   }
   return e;
