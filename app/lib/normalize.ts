@@ -37,6 +37,7 @@ export function normalizeProduction(record: ProductionRecord): ProductionRecord 
     gas: toNumber(record.gas),
     water: toNumber(record.water),
     oil: toNumber(record.oil),
+    co2Content: toNullableNumber(record.co2Content),
   };
 }
 
