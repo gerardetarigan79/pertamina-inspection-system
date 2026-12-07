@@ -152,7 +152,7 @@ export default function MonitoringView({ assets, department, notify, canWrite = 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     return scoped
-      .filter(r => !q || r.assetId.toLowerCase().includes(q) || r.couponId.toLowerCase().includes(q) || r.workflow.toLowerCase().includes(q) || (getAsset(assets, r.assetId)?.name.toLowerCase().includes(q) ?? false))
+      .filter(r => !q || r.assetId.toLowerCase().includes(q) || (r.couponId ?? "").toLowerCase().includes(q) || r.workflow.toLowerCase().includes(q) || (getAsset(assets, r.assetId)?.name.toLowerCase().includes(q) ?? false))
       .sort((a, b) => b.date.localeCompare(a.date) || a.assetId.localeCompare(b.assetId));
   }, [scoped, query, assets]);
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
