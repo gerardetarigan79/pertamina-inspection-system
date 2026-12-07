@@ -120,7 +120,7 @@ export function buildReportRows(input: ReportInput): unknown[][] {
     ["Asset ID", "Readings", "Latest reading", "Average pressure (bar)", "Latest oil (BOPD)"],
     ...input.production.map(p => [p.assetId, p.readings, p.latestDate, fixed(p.avgPressure, 1), fixed(p.latestOil, 0)]),
     [],
-    ["CORROSION MONITORING"],
+    ["CORROSION MITIGATION AND MONITORING"],
     ["Asset ID", "Date", "Coupon", "Exposure (days)", "Coupon weight loss (mg)", "Loss rate (mg/day)", "Inhibitor", "Injected (L)", "Injection rate (L/day)", "Notes"],
     ["Asset ID", "Date", "Workflow", "Coupon", "Exposure (days)", "Coupon weight loss (mg)", "Loss rate (mg/day)", "Inhibitor", "Injected (L)", "Injection rate (L/day)", "Sampling point", "pH", "Chloride (mg/L)", "Dissolved iron (mg/L)", "Scope", "Reference electrode", "Potential (mV)", "Chainage (m)", "TR output voltage (V)", "TR output current (A)", "Notes"],
     ...input.monitoring.map(m => {
