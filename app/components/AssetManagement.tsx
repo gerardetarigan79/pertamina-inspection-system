@@ -221,8 +221,8 @@ export default function AssetManagement({
         <div className="panel-heading table-heading">
           <div>
             <div className="panel-kicker">DATABASE / ASSET REGISTER</div>
-            <h2>All registered assets</h2>
-            <p>Assets retrieved directly from the Neon database</p>
+            <h2>Equipment register</h2>
+            <p>Register each pipeline or surface facility equipment item separately.</p>
           </div>
           <div className="asset-management-heading">
             <span className="source-count">{assets.length} TOTAL ASSETS</span>
@@ -248,7 +248,7 @@ export default function AssetManagement({
             : (
               <table>
                 <thead><tr>
-                  <th>ASSET / PIPELINE</th><th>AREA</th><th>CATEGORY</th><th>MATERIAL</th>
+                  <th>EQUIPMENT / ASSET ID</th><th>AREA</th><th>FACILITY TYPE</th><th>EQUIPMENT TYPE</th><th>MATERIAL</th>
                   <th>WALL THICKNESS</th><th>OPERATING PRESSURE</th><th>CONDITION</th><th>LAST INSPECTION</th>
                   <th>HISTORY</th>{canEdit && <th>ACTIONS</th>}
                 </tr></thead>
@@ -258,6 +258,7 @@ export default function AssetManagement({
                       <td><div className="asset-name">{asset.asset_name}</div><div className="asset-id">{asset.asset_id}</div></td>
                       <td>{asset.area || "—"}</td>
                       <td><span className="discipline-tag">{asset.department}</span></td>
+                      <td>{asset.asset_type}</td>
                       <td>{asset.material_type ?? "—"}</td>
                       <td className="numeric">{asset.latest_thickness != null ? `${Number(asset.latest_thickness).toFixed(2)} mm` : "—"}</td>
                       <td className="numeric">{asset.operating_pressure != null ? `${Number(asset.operating_pressure).toFixed(1)} bar` : "—"}</td>
@@ -287,8 +288,8 @@ export default function AssetManagement({
             <form onSubmit={submit}>
               <div className="asset-form-grid">
                 <label>Asset ID *<input required maxLength={100} value={draft.assetId} onChange={e=>set("assetId",e.target.value)} placeholder="e.g. PL-001"/></label>
-                <label>Asset name *<input required minLength={2} maxLength={200} value={draft.assetName} onChange={e=>set("assetName",e.target.value)} /></label>
-                <label>Asset type *<input required minLength={2} maxLength={100} value={draft.assetType} onChange={e=>set("assetType",e.target.value)} placeholder="e.g. Pipeline"/></label>
+                <label>Equipment name *<input required minLength={2} maxLength={200} value={draft.assetName} onChange={e=>set("assetName",e.target.value)} placeholder="e.g. Condensate Pump P-101" /></label>
+                <label>Equipment type *<input required minLength={2} maxLength={100} value={draft.assetType} onChange={e=>set("assetType",e.target.value)} placeholder="e.g. Pump, vessel, tank, pipeline"/></label>
                 <label>Area *<input required maxLength={120} value={draft.area} onChange={e=>set("area",e.target.value)} /></label>
                 <label>Category *<select required value={draft.department} onChange={e=>set("department",e.target.value as AssetDraft["department"])}><option value="Pipeline">Pipeline</option><option value="Surface Facility">Surface Facility</option></select></label>
                 <label>Material type<input maxLength={100} value={draft.materialType} onChange={e=>set("materialType",e.target.value)} placeholder="Optional"/></label>

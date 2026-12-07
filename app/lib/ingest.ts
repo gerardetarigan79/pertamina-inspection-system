@@ -52,7 +52,7 @@ export function mergeInspections(existing: InspectionRecord[], raw: RawInspectio
     const asset = getAsset(assets, r.equipment_id);
     if (!asset || asset.department !== "Surface Facility") { unlinked.add(r.equipment_id); continue; }
     const record: InspectionRecord = {
-      assetId: r.equipment_id, date: r.inspection_date, tml: r.tml_id, method: r.method,
+      assetId: r.equipment_id, category: "thickness", date: r.inspection_date, tml: r.tml_id, method: r.method,
       nominalMm: r.nominal_wt_mm, measuredMm: r.measured_wt_mm, corrosionType: r.corrosion_type,
       depthMm: r.corrosion_depth_mm, lengthMm: r.corrosion_length_mm, widthMm: r.corrosion_width_mm,
       notification: r.notification_no, team: r.inspector_team, source: "SAP",

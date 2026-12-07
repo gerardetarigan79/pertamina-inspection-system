@@ -10,8 +10,14 @@ import Pager from "./Pager";
 import SyncCard from "./SyncCard";
 
 const PAGE_SIZE = 12;
+const INSPECTION_CATEGORIES = [
+  { id: "thickness", label: "Thickness monitoring", methods: "UT · In Line Inspection" },
+  { id: "visual", label: "Visual inspection", methods: "Walking survey" },
+  { id: "drone", label: "Drone inspection", methods: "Drone survey" },
+  { id: "painting", label: "Painting inspection", methods: "Coating condition" },
+] as const;
 
-const fmt = (n: number, d: number) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmt = (n: number, d: number) => Number.isFinite(n) ? n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }) : "—";
 const wallLoss = (r: InspectionRecord) => ((r.nominalMm - r.measuredMm) / r.nominalMm) * 100;
 
 export default function InspectionView({ assets, department, period, notify }: { assets: RegisteredAsset[]; department: string; period: string; notify: (m: string) => void }) {
@@ -19,10 +25,10 @@ export default function InspectionView({ assets, department, period, notify }: {
   const [assetFilter, setAssetFilter] = useState("");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
+  const [category, setCategory] = useState<(typeof INSPECTION_CATEGORIES)[number]["id"]>("thickness");
+  const selectedCategory = INSPECTION_CATEGORIES.find(item => item.id === category)!;
 
-  // SAP only holds Surface Facility inspections; pipelines come from their own database.
-  const pipelineOnly = department === "Pipeline";
-  const all = useMemo(() => (pipelineOnly ? [] : state.records), [state.records, pipelineOnly]);
+  const all = useMemo(() => state.records.filter(r => r.category === category), [state.records, category]);
   const start = periodStart(period);
   const scoped = useMemo(() => all.filter(r => r.date >= start), [all, start]);
 
@@ -41,7 +47,8 @@ export default function InspectionView({ assets, department, period, notify }: {
   const summary = useMemo(() => {
     if (!scoped.length) return null;
     const lowest = scoped.reduce((m, r) => (r.measuredMm < m.measuredMm ? r : m));
-    const worst = scoped.reduce((m, r) => (wallLoss(r) > wallLoss(m) ? r : m));
+    const measurable = scoped.filter(r => Number.isFinite(r.nominalMm) && r.nominalMm > 0);
+    const worst = measurable.length ? measurable.reduce((m, r) => (wallLoss(r) > wallLoss(m) ? r : m)) : null;
     return { assets: new Set(scoped.map(r => r.assetId)).size, lowest, worst };
   }, [scoped]);
 
@@ -55,14 +62,14 @@ export default function InspectionView({ assets, department, period, notify }: {
   const current = Math.min(page, pageCount);
   const visible = rows.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
 
-  const emptyText = !ready || syncing ? "Loading…" : pipelineOnly ? "SAP holds Surface Facility inspections only. Pipeline inspection records come from the pipeline database (US-04)." : assetFilter && !query ? "No inspections for this asset in the selected period. Try a longer period." : "No inspection records match your filters in the selected period.";
+  const emptyText = !ready || syncing ? "Loading…" : assetFilter && !query ? "No inspections for this asset in the selected period. Try a longer period." : "No inspection records match your filters in the selected period.";
 
   return (
     <>
       <SyncCard
         icon={<Database size={19} />}
-        title="Surface facility inspections · Neon"
-        description="Inspection measurements currently stored in Neon and linked to the asset register."
+        title="Inspection records · Neon"
+        description="Thickness inspection records from SAP and pipeline imports, linked to individual registered assets."
         recordCount={state.records.length}
         syncing={syncing}
         ready={ready}
@@ -70,14 +77,21 @@ export default function InspectionView({ assets, department, period, notify }: {
         onSync={() => void sync(false)}
       />
 
-      <div className="metric-grid">
+      <section className="panel">
+        <div className="panel-heading"><div><div className="panel-kicker">INSPECTION TYPE</div><h2>Inspection register</h2><p>Thickness monitoring (UT and In Line Inspection), visual inspection (walking survey), drone inspection, and painting inspection.</p></div></div>
+        <div className="table-toolbar" role="tablist" aria-label="Inspection category">
+          {INSPECTION_CATEGORIES.map(type => <button key={type.id} type="button" role="tab" aria-selected={category === type.id} className={`button ${category === type.id ? "button-primary" : "button-outline"}`} onClick={() => { setCategory(type.id); setPage(1); }}>{type.label} <span className="source-count">{state.records.filter(r => r.category === type.id).length}</span></button>)}
+        </div>
+      </section>
+
+      {category === "thickness" && <div className="metric-grid">
         <div className="metric-card"><div className="metric-top"><span>Assets inspected</span><span className="metric-icon blue"><Layers3 size={18} /></span></div><div className="metric-value">{summary?.assets ?? 0}</div><div className="metric-change">{period.toLowerCase()}</div></div>
         <div className="metric-card"><div className="metric-top"><span>Thickness measurements</span><span className="metric-icon green"><ShieldCheck size={18} /></span></div><div className="metric-value">{scoped.length}</div><div className="metric-change">TML readings stored</div></div>
         <div className="metric-card"><div className="metric-top"><span>Lowest measured thickness</span><span className="metric-icon amber"><Ruler size={18} /></span></div><div className="metric-value">{summary ? fmt(summary.lowest.measuredMm, 2) : "—"}<small className="metric-unit"> mm</small></div><div className="metric-change">{summary ? `${summary.lowest.assetId} · ${summary.lowest.tml}` : "no data in period"}</div></div>
-        <div className="metric-card"><div className="metric-top"><span>Highest wall loss</span><span className="metric-icon violet"><Activity size={18} /></span></div><div className="metric-value">{summary ? fmt(wallLoss(summary.worst), 1) : "—"}<small className="metric-unit"> %</small></div><div className="metric-change"><span className="trend-down"><ArrowDownRight size={14} /></span>{summary ? `${summary.worst.assetId} · ${summary.worst.tml}` : "no data in period"}</div></div>
-      </div>
+        <div className="metric-card"><div className="metric-top"><span>Highest wall loss</span><span className="metric-icon violet"><Activity size={18} /></span></div><div className="metric-value">{summary?.worst ? fmt(wallLoss(summary.worst), 1) : "—"}<small className="metric-unit"> %</small></div><div className="metric-change"><span className="trend-down"><ArrowDownRight size={14} /></span>{summary?.worst ? `${summary.worst.assetId} · ${summary.worst.tml}` : "no nominal thickness available"}</div></div>
+      </div>}
 
-      <section className="panel">
+      {category === "thickness" && <section className="panel">
         <div className="panel-heading">
           <div><div className="panel-kicker">CONSOLIDATED BY ASSET_ID</div><h2>Surface facility assets</h2><p>Latest campaign per asset. Select an asset to filter the records below.</p></div>
           {assetFilter && <button className="button button-outline" onClick={() => { setAssetFilter(""); setPage(1); }}><X size={14} /> Clear filter</button>}
@@ -93,9 +107,9 @@ export default function InspectionView({ assets, department, period, notify }: {
               </button>); })}
           </div>
         ) : <div className="empty-state">{emptyText}</div>}
-      </section>
+      </section>}
 
-      <section className="panel table-panel table-gap">
+      {category === "thickness" ? <section className="panel table-panel table-gap">
         <div className="panel-heading table-heading"><div><div className="panel-kicker">INSPECTION RECORDS</div><h2>Wall thickness and corrosion findings</h2><p>Stored once per asset_id, inspection date and TML; re-syncing never creates duplicates</p></div></div>
         <div className="table-toolbar">
           <div className="search-box"><Search size={15} /><input placeholder="Search asset name or ID..." value={query} onChange={e => { setQuery(e.target.value); setPage(1); }} />{query && <button onClick={() => { setQuery(""); setPage(1); }} aria-label="Clear search"><X size={14} /></button>}</div>
@@ -113,7 +127,7 @@ export default function InspectionView({ assets, department, period, notify }: {
                   <td>{r.tml}</td><td>{r.method}</td>
                   <td className="numeric">{fmt(r.nominalMm, 2)}</td><td className="numeric strong-cell">{fmt(r.measuredMm, 2)}</td><td className="numeric">{fmt(wallLoss(r), 1)}%</td>
                   <td><span className="discipline-tag">{r.corrosionType}</span></td>
-                  <td className="numeric">{fmt(r.depthMm, 2)} × {r.lengthMm} × {r.widthMm}</td>
+                  <td className="numeric">{[r.depthMm, r.lengthMm, r.widthMm].every(Number.isFinite) ? `${fmt(r.depthMm, 2)} × ${fmt(r.lengthMm, 2)} × ${fmt(r.widthMm, 2)}` : "—"}</td>
                   <td className="numeric">{r.notification}</td>
                 </tr>); })}
             </tbody>
@@ -121,7 +135,7 @@ export default function InspectionView({ assets, department, period, notify }: {
           {!visible.length && <div className="empty-state">{emptyText}</div>}
         </div>
         <div className="table-footer"><span>Showing <strong>{visible.length}</strong> of {rows.length} records <span className="demo-note">· Records read from Neon</span></span><Pager page={current} pageCount={pageCount} onChange={setPage} /></div>
-      </section>
+      </section> : <section className="panel table-gap"><div className="panel-heading"><div><div className="panel-kicker">{selectedCategory.label.toUpperCase()}</div><h2>{selectedCategory.label}</h2><p>Inspection method: {selectedCategory.methods}</p></div></div><div className="empty-state">No {selectedCategory.label.toLowerCase()} records are stored yet.</div></section>}
     </>
   );
 }

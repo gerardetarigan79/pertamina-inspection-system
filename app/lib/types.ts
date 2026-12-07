@@ -1,4 +1,5 @@
 export type Department = "Pipeline" | "Surface Facility";
+export type InspectionCategory = "thickness" | "visual" | "drone" | "painting";
 
 export type RegisteredAsset = {
   id: string; // unified asset_id
@@ -26,6 +27,7 @@ export type ProductionRecord = {
 /** Surface facility inspection record from SAP, one per TML per inspection (US-03). */
 export type InspectionRecord = {
   assetId: string;
+  category: InspectionCategory;
   date: string; // YYYY-MM-DD
   tml: string; // thickness measurement location
   method: string;

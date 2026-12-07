@@ -144,6 +144,12 @@ Both queries should return no rows. Resolve any legacy duplicates or invalid cat
 
 US-12 adds no new Vercel environment variable. The application continues to use the existing `DATABASE_URL` and `AUTH_SECRET`. Deploy the updated application after the PR chain has been merged.
 
+### Equipment-level asset register and inspection categories
+
+The Asset register labels each row as an equipment item and captures its equipment name/type separately from facility type (`Pipeline` or `Surface Facility`). Existing database rows are preserved and should be reviewed with the asset owner if a row currently represents a broad facility grouping.
+
+Inspection records are grouped as `thickness`, `visual`, `drone`, or `painting`. Existing inspection measurements and new SAP imports use `thickness`. Apply `database/migrations/014_inspection_categories.sql` before deploying the updated inspection API. The current source integration only supplies thickness records; the other categories remain empty until their source workflows are connected.
+
 ### US-03 account management
 
 Administrators manage user accounts at **User management**:
