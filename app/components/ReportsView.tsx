@@ -210,7 +210,17 @@ export default function ReportsView({ assets, assetsLoading, assetsError, depart
         <h3 className="report-h">Corrosion monitoring readings</h3>
         <div className="table-scroll"><table>
           <thead><tr><th>DATE</th><th>ASSET</th><th>COUPON</th><th className="num-h">LOSS RATE (MG/DAY)</th><th>INHIBITOR</th><th className="num-h">INJ. RATE (L/DAY)</th></tr></thead>
-          <tbody>{monitoringRows.slice(0, 25).map(m => <tr key={m.id}><td className="date-cell">{formatDate(m.date)}</td><td>{m.assetId}</td><td>{m.couponId}</td><td className="numeric">{(((m.couponInitialG - m.couponFinalG) * 1000) / m.exposureDays).toFixed(2)}</td><td>{m.inhibitor || "—"}</td><td className="numeric">{m.injectionRateLpd.toFixed(1)}</td></tr>)}</tbody>
+          <tbody>{monitoringRows.slice(0, 25).map(m => {
+            const hasCouponLossData = m.couponInitialG !== null && m.couponFinalG !== null && m.exposureDays !== null && m.exposureDays > 0;
+            const couponLossRate = hasCouponLossData
+              ? (((m.couponInitialG! - m.couponFinalG!) * 1000) / m.exposureDays!).toFixed(2)
+              : "—";
+            return <tr key={m.id}>
+              <td className="date-cell">{formatDate(m.date)}</td><td>{m.assetId}</td><td>{m.couponId || "—"}</td>
+              <td className="numeric">{couponLossRate}</td><td>{m.inhibitor || "—"}</td>
+              <td className="numeric">{m.injectionRateLpd === null ? "—" : m.injectionRateLpd.toFixed(1)}</td>
+            </tr>;
+          })}</tbody>
         </table>
         {monitoringRows.length > 25 && <div className="demo-note">Showing the newest 25 of {monitoringRows.length} readings here; the CSV contains all of them.</div>}
         {!monitoringRows.length && <div className="empty-state">{loading ? "Loading…" : "No monitoring readings in this scope."}</div>}</div>

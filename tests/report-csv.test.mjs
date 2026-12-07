@@ -58,17 +58,17 @@ test("csv starts with a BOM, uses CRLF and lists the filters that were applied",
 
 test("an empty result still produces every section header", () => {
   const csv = buildReportCsv(base({ assets: [], alerts: [] }));
-  for (const title of ["ASSET SUMMARY", "ALERTS, REVIEW RESULTS AND FOLLOW-UP", "FOLLOW-UP WORK PROGRAMS", "PRODUCTION SUMMARY", "CORROSION MONITORING"]) assert.ok(csv.includes(title), title);
+  for (const title of ["ASSET SUMMARY", "ALERTS, REVIEW RESULTS AND FOLLOW-UP", "FOLLOW-UP WORK PROGRAMS", "PRODUCTION SUMMARY", "CORROSION MITIGATION AND MONITORING"]) assert.ok(csv.includes(title), title);
 });
 
 test("monitoring rows are converted to mg and mg/day", () => {
   const rows = buildReportRows(base({ monitoring: [{
-    id: "1", assetId: "PHM-PL-001", date: "2026-11-24", couponId: "C1", couponInitialG: 10, couponFinalG: 9.85, exposureDays: 30,
+    id: "1", workflow: "Corrosion Coupon Reading", assetId: "PHM-PL-001", date: "2026-11-24", couponId: "C1", couponInitialG: 10, couponFinalG: 9.85, exposureDays: 30,
     inhibitor: "A", injectedL: 15, injectionRateLpd: 0.5, notes: "", source: "Form",
   }] }));
-  const row = rows[rows.findIndex(r => r[0] === "CORROSION MONITORING") + 2];
-  assert.equal(row[4], "150.0");
-  assert.equal(row[5], "5.00");
+  const row = rows[rows.findIndex(r => r[0] === "CORROSION MITIGATION AND MONITORING") + 1];
+  assert.equal(row[5], "150.0");
+  assert.equal(row[6], "5.00");
 });
 
 test("production summary averages numbers and picks the latest reading", () => {
@@ -115,4 +115,21 @@ test("summarizePrograms handles zero, one and several statuses", () => {
 
 test("file name carries the date", () => {
   assert.equal(reportFilename(new Date(2026, 10, 30)), "pertamina-asset-report-20261130.csv");
+});
+
+test("workflow report exports water sampling measurements without coupon math", () => {
+  const rows = buildReportRows(base({ monitoring: [{
+    id: "2", workflow: "Water sampling", assetId: "SF-001", date: "2026-11-25", couponId: null,
+    couponInitialG: null, couponFinalG: null, exposureDays: null, inhibitor: "", injectedL: null,
+    injectionRateLpd: null, notes: "sampled", source: "Form", samplingPoint: "WT-01", ph: 7.2,
+    chlorideMgL: 120, dissolvedIronMgL: 0.5,
+  }] }));
+  const header = rows.findIndex(r => r[0] === "CORROSION MITIGATION AND MONITORING");
+  const row = rows[header + 1];
+  assert.equal(row[2], "Water sampling");
+  assert.equal(row[10], "WT-01");
+  assert.equal(row[11], "7.20");
+  assert.equal(row[12], "120.00");
+  assert.equal(row[4], "");
+  assert.equal(row[5], "");
 });

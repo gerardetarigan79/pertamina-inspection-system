@@ -120,11 +120,17 @@ export function buildReportRows(input: ReportInput): unknown[][] {
     ["Asset ID", "Readings", "Latest reading", "Average pressure (bar)", "Latest oil (BOPD)"],
     ...input.production.map(p => [p.assetId, p.readings, p.latestDate, fixed(p.avgPressure, 1), fixed(p.latestOil, 0)]),
     [],
-    ["CORROSION MONITORING"],
-    ["Asset ID", "Date", "Coupon", "Exposure (days)", "Coupon weight loss (mg)", "Loss rate (mg/day)", "Inhibitor", "Injected (L)", "Injection rate (L/day)", "Notes"],
+    ["CORROSION MITIGATION AND MONITORING"],
     ...input.monitoring.map(m => {
-      const lossMg = (m.couponInitialG - m.couponFinalG) * 1000;
-      return [m.assetId, m.date, m.couponId, m.exposureDays, fixed(lossMg, 1), fixed(lossMg / m.exposureDays, 2), m.inhibitor, fixed(m.injectedL, 2), fixed(m.injectionRateLpd, 2), m.notes];
+      const lossMg = m.couponInitialG === null || m.couponFinalG === null ? null : (m.couponInitialG - m.couponFinalG) * 1000;
+      return [
+        m.assetId, m.date, m.workflow, m.couponId ?? "", m.exposureDays ?? "", fixed(lossMg, 1),
+        fixed(lossMg === null || !m.exposureDays ? null : lossMg / m.exposureDays, 2),
+        m.inhibitor, fixed(m.injectedL, 2), fixed(m.injectionRateLpd, 2), m.samplingPoint ?? "",
+        fixed(m.ph, 2), fixed(m.chlorideMgL, 2), fixed(m.dissolvedIronMgL, 2), m.scope ?? "",
+        m.referenceElectrode ?? "", fixed(m.potentialMv, 1), fixed(m.chainageM, 1),
+        fixed(m.outputVoltageV, 2), fixed(m.outputCurrentA, 2), m.notes,
+      ];
     }),
   ];
   return rows;

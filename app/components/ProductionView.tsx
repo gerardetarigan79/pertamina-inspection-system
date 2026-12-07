@@ -113,7 +113,7 @@ export default function ProductionView({ assets, department, period, notify }: {
         </div>
         <div className="table-scroll">
           <table>
-            <thead><tr><th>DATE</th><th>ASSET / ASSET ID</th><th>DISCIPLINE</th><th className="num-h">PRESSURE (BAR)</th><th className="num-h">TEMP (°C)</th><th className="num-h">GAS (MMSCFD)</th><th className="num-h">WATER (BWPD)</th><th className="num-h">OIL (BOPD)</th><th>SOURCE</th></tr></thead>
+            <thead><tr><th>DATE</th><th>ASSET / ASSET ID</th><th>DISCIPLINE</th><th className="num-h">PRESSURE (BAR)</th><th className="num-h">TEMP (°C)</th><th className="num-h">GAS (MMSCFD)</th><th className="num-h">WATER (BWPD)</th><th className="num-h">OIL (BOPD)</th><th>SOURCE</th><th className="num-h">CO₂ CONTENT (MOL%)</th></tr></thead>
             <tbody>
               {visible.map(r => { const a = getAsset(assets, r.assetId); return (
                 <tr key={`${r.assetId}|${r.date}`}>
@@ -121,7 +121,7 @@ export default function ProductionView({ assets, department, period, notify }: {
                   <td><div className="asset-name">{a?.name}</div><div className="asset-id">{r.assetId}</div></td>
                   <td><span className="discipline-tag">{a?.department}</span></td>
                   <td className="numeric">{fmt(r.pressure, 1)}</td><td className="numeric">{fmt(r.temperature, 1)}</td><td className="numeric">{fmt(r.gas, 2)}</td><td className="numeric">{fmt(r.water, 0)}</td><td className="numeric">{fmt(r.oil, 0)}</td>
-                  <td><span className="discipline-tag">{r.source}</span></td>
+                  <td><span className="discipline-tag">{r.source}</span></td><td className="numeric">{r.co2Content === null ? "—" : fmt(r.co2Content, 2)}</td>
                 </tr>); })}
             </tbody>
           </table>

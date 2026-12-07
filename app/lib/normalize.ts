@@ -37,17 +37,22 @@ export function normalizeProduction(record: ProductionRecord): ProductionRecord 
     gas: toNumber(record.gas),
     water: toNumber(record.water),
     oil: toNumber(record.oil),
+    co2Content: toNullableNumber(record.co2Content),
   };
 }
 
 export function normalizeMonitoring(record: MonitoringRecord): MonitoringRecord {
   return {
     ...record,
-    couponInitialG: toNumber(record.couponInitialG),
-    couponFinalG: toNumber(record.couponFinalG),
-    exposureDays: toNumber(record.exposureDays),
-    injectedL: toNumber(record.injectedL),
-    injectionRateLpd: toNumber(record.injectionRateLpd),
+    couponInitialG: toNullableNumber(record.couponInitialG),
+    couponFinalG: toNullableNumber(record.couponFinalG),
+    exposureDays: toNullableNumber(record.exposureDays),
+    injectedL: toNullableNumber(record.injectedL),
+    injectionRateLpd: toNullableNumber(record.injectionRateLpd),
+    ph: toNullableNumber(record.ph), chlorideMgL: toNullableNumber(record.chlorideMgL),
+    dissolvedIronMgL: toNullableNumber(record.dissolvedIronMgL), potentialMv: toNullableNumber(record.potentialMv),
+    chainageM: toNullableNumber(record.chainageM), outputVoltageV: toNullableNumber(record.outputVoltageV),
+    outputCurrentA: toNullableNumber(record.outputCurrentA),
   };
 }
 

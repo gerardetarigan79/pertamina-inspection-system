@@ -76,7 +76,9 @@ export default function AssetDetailView({ assets, assetsLoading, assetsError, as
   const monitoringRecords = useMemo(() => asset ? monitoring.records.filter(r => r.assetId === asset.id).sort((a, b) => a.date.localeCompare(b.date)) : [], [monitoring.records, asset]);
   const monitoringMeta = MONITORING_SERIES.find(s => s.key === monitoringKey)!;
   const monitoringSeries = useMemo(
-    () => monitoringRecords.map(r => ({ date: r.date, value: monitoringKey === "loss" ? lossRateMgPerDay(r) : r.injectionRateLpd })).filter(p => Number.isFinite(p.value)),
+    () => monitoringRecords
+      .map(r => ({ date: r.date, value: monitoringKey === "loss" ? lossRateMgPerDay(r) : r.injectionRateLpd }))
+      .filter((p): p is { date: string; value: number } => p.value !== null && Number.isFinite(p.value)),
     [monitoringRecords, monitoringKey],
   );
 

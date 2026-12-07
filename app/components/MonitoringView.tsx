@@ -22,6 +22,7 @@ const SERIES = [
   { key: "loss", label: "Coupon weight loss", unit: "mg/day", digits: 2 },
   { key: "rate", label: "Injection rate", unit: "L/day", digits: 1 },
   { key: "volume", label: "Injected volume", unit: "L", digits: 1 },
+  { key: "potential", label: "Cathodic potential", unit: "mV", digits: 1 },
 ] as const;
 type SeriesKey = (typeof SERIES)[number]["key"];
 
@@ -80,8 +81,8 @@ export default function MonitoringView({ assets, department, notify, canWrite = 
     try {
       await add(buildRecord(form));
       const hidden = department !== "All departments" && getAsset(assets, form.assetId)?.department !== department;
-      notify(`Monitoring record saved for ${form.assetId}.${hidden ? " It is hidden by the current department filter." : ""}`);
-      setForm({ ...emptyForm(form.assetId), date: form.date, weightUnit: form.weightUnit, rateUnit: form.rateUnit, inhibitor: form.inhibitor });
+      notify(`${form.workflow} saved for ${form.assetId}.${hidden ? " It is hidden by the current department filter." : ""}`);
+      setForm({ ...emptyForm(form.assetId), date: form.date, weightUnit: form.weightUnit, rateUnit: form.rateUnit, inhibitor: form.inhibitor, workflow: form.workflow });
       setSubmitted(false);
       setPage(1);
     } catch (error) {
@@ -93,30 +94,46 @@ export default function MonitoringView({ assets, department, notify, canWrite = 
 
   const scoped = useMemo(() => records.filter(r => department === "All departments" || getAsset(assets, r.assetId)?.department === department), [records, department, assets]);
   const assetIds = useMemo(() => [...new Set(scoped.map(r => r.assetId))].sort(), [scoped]);
+  const couponRecords = scoped.filter(r => r.workflow === "Corrosion Coupon Reading");
   // Until the user picks one, show the asset whose latest coupon loss rate is highest.
   const defaultAsset = useMemo(() => {
-    const latest = new Map<string, (typeof scoped)[number]>();
-    for (const r of scoped) { const p = latest.get(r.assetId); if (!p || r.date > p.date) latest.set(r.assetId, r); }
+    const latest = new Map<string, (typeof couponRecords)[number]>();
+    for (const r of couponRecords) { const p = latest.get(r.assetId); if (!p || r.date > p.date) latest.set(r.assetId, r); }
     let best = "", bestRate = -Infinity;
     for (const r of latest.values()) { const v = lossRateMgPerDay(r); if (v > bestRate) { bestRate = v; best = r.assetId; } }
     return best;
-  }, [scoped]);
+  }, [couponRecords]);
   const selected = assetIds.includes(assetPick) ? assetPick : defaultAsset || assetIds[0] || "";
   const selectedAsset = getAsset(assets, selected);
   const meta = SERIES.find(s => s.key === seriesKey)!;
 
-  const assetRecords = useMemo(() => scoped.filter(r => r.assetId === selected).sort((a, b) => a.date.localeCompare(b.date)), [scoped, selected]);
-  const points = useMemo(
-    () => assetRecords.map(r => ({ date: r.date, value: seriesKey === "loss" ? lossRateMgPerDay(r) : seriesKey === "rate" ? r.injectionRateLpd : r.injectedL })),
-    [assetRecords, seriesKey],
-  );
+  const assetRecords = useMemo(() => scoped.filter(r => r.assetId === selected && r.workflow === "Corrosion Coupon Reading").sort((a, b) => a.date.localeCompare(b.date)), [scoped, selected]);
+  const injectionRecords = useMemo(() => scoped.filter(r => r.assetId === selected && r.workflow === "Corrosion Inhibitor Injection").sort((a, b) => a.date.localeCompare(b.date)), [scoped, selected]);
+  const potentialRecords = useMemo(() => scoped.filter(r => r.assetId === selected && r.potentialMv !== null && r.potentialMv !== undefined).sort((a, b) => a.date.localeCompare(b.date)), [scoped, selected]);
+  const points = useMemo(() => {
+    if (seriesKey === "potential") return potentialRecords.map(r => ({ date: r.date, value: r.potentialMv! }));
+    if (seriesKey === "rate") return injectionRecords
+      .filter((r): r is typeof r & { injectionRateLpd: number } => r.injectionRateLpd !== null && Number.isFinite(r.injectionRateLpd))
+      .map(r => ({ date: r.date, value: r.injectionRateLpd }));
+    if (seriesKey === "volume") return injectionRecords
+      .filter((r): r is typeof r & { injectedL: number } => r.injectedL !== null && Number.isFinite(r.injectedL))
+      .map(r => ({ date: r.date, value: r.injectedL }));
+    return assetRecords.map(r => ({ date: r.date, value: lossRateMgPerDay(r) }));
+  }, [assetRecords, injectionRecords, potentialRecords, seriesKey]);
   const assetStats = useMemo(() => {
-    if (!assetRecords.length) return null;
     const first = assetRecords[0], last = assetRecords[assetRecords.length - 1];
-    const firstLoss = lossRateMgPerDay(first), lastLoss = lossRateMgPerDay(last);
-    const avgRate = assetRecords.reduce((s, r) => s + r.injectionRateLpd, 0) / assetRecords.length;
-    return { lastLoss, change: firstLoss > 0 ? ((lastLoss - firstLoss) / firstLoss) * 100 : null, lastRate: last.injectionRateLpd, avgRate, since: first.date, count: assetRecords.length };
-  }, [assetRecords]);
+    const firstLoss = first ? lossRateMgPerDay(first) : null, lastLoss = last ? lossRateMgPerDay(last) : null;
+    const validRates = injectionRecords.map(r => r.injectionRateLpd).filter((rate): rate is number => rate !== null && Number.isFinite(rate));
+    const avgRate = validRates.length ? validRates.reduce((sum, rate) => sum + rate, 0) / validRates.length : null;
+    return {
+      lastLoss,
+      change: firstLoss !== null && lastLoss !== null && firstLoss > 0 ? ((lastLoss - firstLoss) / firstLoss) * 100 : null,
+      lastRate: injectionRecords.at(-1)?.injectionRateLpd ?? null,
+      avgRate,
+      since: first?.date ?? null,
+      count: assetRecords.length,
+    };
+  }, [assetRecords, injectionRecords]);
 
   const inspection = useMemo(() => buildAssetConditions(insp.state.records, assets).find(a => a.asset.id === selected), [insp.state.records, selected, assets]);
 
@@ -124,15 +141,18 @@ export default function MonitoringView({ assets, department, notify, canWrite = 
     const latest = new Map<string, (typeof scoped)[number]>();
     for (const r of scoped) { const p = latest.get(r.assetId); if (!p || r.date > p.date) latest.set(r.assetId, r); }
     const items = [...latest.values()];
-    const top = items.reduce<(typeof items)[number] | null>((m, r) => (!m || lossRateMgPerDay(r) > lossRateMgPerDay(m) ? r : m), null);
-    const avgRate = items.length ? items.reduce((s, r) => s + r.injectionRateLpd, 0) / items.length : null;
+    const couponItems = items.filter(r => r.workflow === "Corrosion Coupon Reading");
+    const top = couponItems.reduce<(typeof items)[number] | null>((m, r) => (!m || lossRateMgPerDay(r) > lossRateMgPerDay(m) ? r : m), null);
+    const injectionItems = items.filter(r => r.workflow === "Corrosion Inhibitor Injection");
+    const validRates = injectionItems.map(r => r.injectionRateLpd).filter((rate): rate is number => rate !== null && Number.isFinite(rate));
+    const avgRate = validRates.length ? validRates.reduce((sum, rate) => sum + rate, 0) / validRates.length : null;
     return { top, avgRate };
   }, [scoped]);
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     return scoped
-      .filter(r => !q || r.assetId.toLowerCase().includes(q) || r.couponId.toLowerCase().includes(q) || (getAsset(assets, r.assetId)?.name.toLowerCase().includes(q) ?? false))
+      .filter(r => !q || r.assetId.toLowerCase().includes(q) || (r.couponId ?? "").toLowerCase().includes(q) || r.workflow.toLowerCase().includes(q) || (getAsset(assets, r.assetId)?.name.toLowerCase().includes(q) ?? false))
       .sort((a, b) => b.date.localeCompare(a.date) || a.assetId.localeCompare(b.assetId));
   }, [scoped, query, assets]);
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
@@ -143,74 +163,82 @@ export default function MonitoringView({ assets, department, notify, canWrite = 
     <>
       {canWrite && <section className="panel form-panel">
         <div className="panel-heading">
-          <div><div className="panel-kicker">NEW READING</div><h2>Log a corrosion monitoring reading</h2><p>Coupon weights and inhibitor injection in one validated form, replacing the standalone Excel entry (US-08)</p></div>
+          <div><div className="panel-kicker">NEW MITIGATION / MONITORING ENTRY</div><h2>Log a corrosion mitigation or monitoring reading</h2><p>Choose the workflow first; the form shows the measurements needed for that activity.</p></div>
           <span className="source-count">REQUIRED *</span>
         </div>
         <form onSubmit={submit} noValidate>
           <div className="form-grid">
+            <Field label="Workflow" htmlFor={id("workflow")} required>
+              <select id={id("workflow")} value={form.workflow} onChange={e => set("workflow", e.target.value as FormValues["workflow"])}>
+                <option value="Corrosion Inhibitor Injection">Corrosion Inhibitor Injection</option>
+                <option value="Corrosion Coupon Reading">Corrosion Coupon Reading</option>
+                <option value="Water sampling">Water sampling</option>
+                <option value="Cathodic Potential Reading">Cathodic Potential Reading</option>
+                <option value="Close Interval Potential Reading">Close Interval Potential Reading</option>
+                <option value="Transformer Rectifier Reading">Transformer Rectifier Reading</option>
+              </select>
+            </Field>
             <Field label="Asset" htmlFor={id("assetId")} error={errors.assetId} required>
               <select id={id("assetId")} value={form.assetId} onChange={e => set("assetId", e.target.value)} aria-invalid={!!errors.assetId} disabled={!assets.length}>
                 <option value="">Select asset…</option>
-                {assets.map(a => <option key={a.id} value={a.id}>{a.id} — {a.name}</option>)}
+                {assets.filter(a => form.workflow === "Close Interval Potential Reading" ? a.department === "Pipeline" : ["Cathodic Potential Reading", "Transformer Rectifier Reading"].includes(form.workflow) ? a.department === "Surface Facility" : true).map(a => <option key={a.id} value={a.id}>{a.id} — {a.name}</option>)}
               </select>
             </Field>
             <Field label="Reading date" htmlFor={id("date")} error={errors.date} required>
               <input id={id("date")} type="date" max={APP_TODAY} value={form.date} onChange={e => set("date", e.target.value)} aria-invalid={!!errors.date} />
             </Field>
-            <Field label="Coupon ID" htmlFor={id("couponId")} error={errors.couponId} hint="e.g. CC-PL-001-11" required>
-              <input id={id("couponId")} type="text" value={form.couponId} onChange={e => set("couponId", e.target.value)} aria-invalid={!!errors.couponId} maxLength={40} />
-            </Field>
-            <Field label="Exposure (days)" htmlFor={id("exposureDays")} error={errors.exposureDays} hint="Time the coupon stayed in service" required>
-              <input id={id("exposureDays")} type="text" inputMode="numeric" value={form.exposureDays} onChange={e => set("exposureDays", e.target.value)} aria-invalid={!!errors.exposureDays} />
-            </Field>
-
-            <Field label="Initial coupon weight" htmlFor={id("initial")} error={errors.initial} required>
-              <div className="input-unit">
-                <input id={id("initial")} type="text" inputMode="decimal" value={form.initial} onChange={e => set("initial", e.target.value)} aria-invalid={!!errors.initial} />
-                <select aria-label="Weight unit" value={form.weightUnit} onChange={e => set("weightUnit", e.target.value as WeightUnit)}>{Object.keys(WEIGHT_UNITS).map(u => <option key={u}>{u}</option>)}</select>
-              </div>
-            </Field>
-            <Field label="Retrieved coupon weight" htmlFor={id("retrieved")} error={errors.retrieved} hint="Same unit as the initial weight" required>
-              <div className="input-unit">
-                <input id={id("retrieved")} type="text" inputMode="decimal" value={form.retrieved} onChange={e => set("retrieved", e.target.value)} aria-invalid={!!errors.retrieved} />
-                <span className="unit-static">{form.weightUnit}</span>
-              </div>
-            </Field>
-            <Field label="Inhibitor product" htmlFor={id("inhibitor")} hint="Optional">
-              <input id={id("inhibitor")} type="text" value={form.inhibitor} onChange={e => set("inhibitor", e.target.value)} maxLength={60} />
-            </Field>
-            <Field label="Inhibitor injected (L)" htmlFor={id("injectedL")} error={errors.injectedL} required>
-              <input id={id("injectedL")} type="text" inputMode="decimal" value={form.injectedL} onChange={e => set("injectedL", e.target.value)} aria-invalid={!!errors.injectedL} />
-            </Field>
-
-            <Field label="Measured injection rate" htmlFor={id("rateValue")} error={errors.rateValue} hint="Converted to L/day when saved" required>
-              <div className="input-unit">
-                <input id={id("rateValue")} type="text" inputMode="decimal" value={form.rateValue} onChange={e => set("rateValue", e.target.value)} aria-invalid={!!errors.rateValue} />
-                <select aria-label="Injection rate unit" value={form.rateUnit} onChange={e => set("rateUnit", e.target.value as RateUnit)}>{Object.keys(RATE_UNITS).map(u => <option key={u}>{u}</option>)}</select>
-              </div>
-            </Field>
-            <Field label="Notes" htmlFor={id("notes")} hint="Optional">
-              <input id={id("notes")} type="text" value={form.notes} onChange={e => set("notes", e.target.value)} maxLength={200} />
-            </Field>
-            <div className="form-preview" aria-live="polite">
-              <span>Calculated on save</span>
-              <div>
-                <p><b>{preview.lossMg === null ? "—" : `${fmt(preview.lossMg, 1)} mg`}</b><small>Coupon weight loss</small></p>
-                <p><b>{preview.lossRate === null ? "—" : `${fmt(preview.lossRate, 2)} mg/day`}</b><small>Coupon loss rate</small></p>
-                <p><b>{preview.rateLpd === null ? "—" : `${fmt(preview.rateLpd, 1)} L/day`}</b><small>Injection rate (standard unit)</small></p>
-              </div>
-            </div>
+            {form.workflow === "Corrosion Coupon Reading" && <>
+              <Field label="Coupon ID" htmlFor={id("couponId")} error={errors.couponId} required><input id={id("couponId")} value={form.couponId} onChange={e => set("couponId", e.target.value)} maxLength={30} /></Field>
+              <Field label="Exposure (days)" htmlFor={id("exposureDays")} error={errors.exposureDays} required><input id={id("exposureDays")} type="number" min="1" max="365" value={form.exposureDays} onChange={e => set("exposureDays", e.target.value)} /></Field>
+              <Field label="Initial coupon weight (g)" htmlFor={id("initial")} error={errors.initial} required><input id={id("initial")} type="number" min="0.0001" step="any" value={form.initial} onChange={e => set("initial", e.target.value)} /></Field>
+              <Field label="Retrieved coupon weight (g)" htmlFor={id("retrieved")} error={errors.retrieved} required><input id={id("retrieved")} type="number" min="0" step="any" value={form.retrieved} onChange={e => set("retrieved", e.target.value)} /></Field>
+            </>}
+            {form.workflow === "Corrosion Inhibitor Injection" && <>
+              <Field label="Inhibitor product" htmlFor={id("inhibitor")}><input id={id("inhibitor")} value={form.inhibitor} onChange={e => set("inhibitor", e.target.value)} maxLength={60} /></Field>
+              <Field label="Injected volume (L)" htmlFor={id("injectedL")} error={errors.injectedL} required><input id={id("injectedL")} type="number" min="0" step="any" value={form.injectedL} onChange={e => set("injectedL", e.target.value)} /></Field>
+              <Field label="Injection rate (L/day)" htmlFor={id("rateValue")} error={errors.rateValue} required><input id={id("rateValue")} type="number" min="0" step="any" value={form.rateValue} onChange={e => set("rateValue", e.target.value)} /></Field>
+            </>}
+            {form.workflow === "Water sampling" && <>
+              <Field label="Sampling point" htmlFor={id("samplingPoint")} error={errors.samplingPoint} required><input id={id("samplingPoint")} value={form.samplingPoint} onChange={e => set("samplingPoint", e.target.value)} maxLength={100} /></Field>
+              <Field label="pH" htmlFor={id("ph")} error={errors.ph}><input id={id("ph")} type="number" min="0" max="14" step="any" value={form.ph} onChange={e => set("ph", e.target.value)} /></Field>
+              <Field label="Chloride (mg/L)" htmlFor={id("chloride")} error={errors.chloride}><input id={id("chloride")} type="number" min="0" step="any" value={form.chloride} onChange={e => set("chloride", e.target.value)} /></Field>
+              <Field label="Dissolved iron (mg/L)" htmlFor={id("iron")} error={errors.iron}><input id={id("iron")} type="number" min="0" step="any" value={form.iron} onChange={e => set("iron", e.target.value)} /></Field>
+            </>}
+            {form.workflow === "Cathodic Potential Reading" && <>
+              <Field label="Reading scope" htmlFor={id("scope")} error={errors.scope} required><select id={id("scope")} value={form.scope} onChange={e => set("scope", e.target.value)}><option>Process Plant</option><option>Structure</option></select></Field>
+              <Field label="Reference electrode" htmlFor={id("referenceElectrode")} error={errors.referenceElectrode} required><input id={id("referenceElectrode")} value={form.referenceElectrode} onChange={e => set("referenceElectrode", e.target.value)} maxLength={60} /></Field>
+              <Field label="Potential (mV)" htmlFor={id("potentialMv")} error={errors.potentialMv} required><input id={id("potentialMv")} type="number" step="any" value={form.potentialMv} onChange={e => set("potentialMv", e.target.value)} /></Field>
+            </>}
+            {form.workflow === "Close Interval Potential Reading" && <>
+              <Field label="Pipeline chainage (m)" htmlFor={id("chainageM")} error={errors.chainageM} required><input id={id("chainageM")} type="number" min="0" step="any" value={form.chainageM} onChange={e => set("chainageM", e.target.value)} /></Field>
+              <Field label="Potential (mV)" htmlFor={id("potentialMv")} error={errors.potentialMv} required><input id={id("potentialMv")} type="number" step="any" value={form.potentialMv} onChange={e => set("potentialMv", e.target.value)} /></Field>
+              <Field label="Reference electrode" htmlFor={id("referenceElectrode")} error={errors.referenceElectrode} required><input id={id("referenceElectrode")} value={form.referenceElectrode} onChange={e => set("referenceElectrode", e.target.value)} maxLength={60} /></Field>
+            </>}
+            {form.workflow === "Transformer Rectifier Reading" && <>
+              <Field label="Reading scope" htmlFor={id("scope")} error={errors.scope} required><select id={id("scope")} value={form.scope} onChange={e => set("scope", e.target.value)}><option>Process Plant</option></select></Field>
+              <Field label="Output voltage (V)" htmlFor={id("outputVoltage")} error={errors.outputVoltage} required><input id={id("outputVoltage")} type="number" min="0" step="any" value={form.outputVoltage} onChange={e => set("outputVoltage", e.target.value)} /></Field>
+              <Field label="Output current (A)" htmlFor={id("outputCurrent")} error={errors.outputCurrent} required><input id={id("outputCurrent")} type="number" min="0" step="any" value={form.outputCurrent} onChange={e => set("outputCurrent", e.target.value)} /></Field>
+              <Field label="Reference electrode / test point" htmlFor={id("referenceElectrode")}><input id={id("referenceElectrode")} value={form.referenceElectrode} onChange={e => set("referenceElectrode", e.target.value)} maxLength={60} /></Field>
+            </>}
+            {form.workflow !== "Corrosion Coupon Reading" && form.workflow !== "Corrosion Inhibitor Injection" && <Field label="Notes" htmlFor={id("notes")}><input id={id("notes")} value={form.notes} onChange={e => set("notes", e.target.value)} maxLength={200} /></Field>}
+            {form.workflow === "Corrosion Coupon Reading" && <div className="form-preview"><span>Calculated on save</span><div><p><b>{preview.lossMg === null ? "—" : fmt(preview.lossMg, 1) + " mg"}</b><small>Coupon weight loss</small></p><p><b>{preview.lossRate === null ? "—" : fmt(preview.lossRate, 2) + " mg/day"}</b><small>Coupon loss rate</small></p></div></div>}
           </div>
           {monitoringError && <div className="sync-error" role="alert"><Info size={14} /> {monitoringError}</div>}
-          {!assets.length && <div className="sync-error" role="alert"><Info size={14} /> The Neon asset register is empty or unavailable. A reading cannot be linked to an asset.</div>}
-          {submitted && Object.keys(errors).length > 0 && <div className="sync-error" role="alert"><Info size={14} /> Please fix {Object.keys(errors).length} {Object.keys(errors).length === 1 ? "field" : "fields"} before saving.</div>}
+          {!assets.length && <div className="sync-error" role="alert"><Info size={14} /> The Neon asset register is empty or unavailable.</div>}
+          {submitted && Object.keys(errors).length > 0 && <div className="sync-error" role="alert"><Info size={14} /> Please fix {Object.keys(errors).length} field(s) before saving.</div>}
           <div className="form-actions">
             <button type="button" className="button button-quiet" onClick={() => { setForm(emptyForm()); setSubmitted(false); }}><X size={15} /> Clear</button>
             <button type="submit" className="button button-primary" disabled={saving || !assets.length || !ready || Boolean(monitoringError)}><Plus size={16} /> {saving ? "Saving…" : "Save record"}</button>
           </div>
         </form>
       </section>}
-      {!canWrite && <section className="panel"><p className="page-subtitle">Read-only access: your role can view monitoring data but cannot create or delete readings.</p></section>}
+      <section className="panel">
+        <div className="panel-heading"><div><div className="panel-kicker">WORKFLOW CATALOG</div><h2>Corrosion Mitigation and Monitoring</h2><p>Choose the operational reading type and follow the relevant asset scope.</p></div></div>
+        <div className="param-tabs" role="list">
+          {["Corrosion Inhibitor Injection", "Corrosion Coupon Reading", "Water sampling", "Cathodic Potential Reading · Process Plant / Structure", "Close Interval Potential Reading · Pipeline", "Transformer Rectifier Reading · Process Plant"].map(name => <span key={name} className="discipline-tag">{name}</span>)}
+        </div>
+        {!canWrite && <p className="page-subtitle">Read-only access: your role can view monitoring data but cannot create or delete readings.</p>}
+      </section>
 
       <div className="metric-grid">
         <div className="metric-card"><div className="metric-top"><span>Monitoring records</span><span className="metric-icon blue"><Database size={18} /></span></div><div className="metric-value">{scoped.length}</div><div className="metric-change">{scoped.filter(r => r.source === "Form").length} added through the form</div></div>
@@ -234,10 +262,10 @@ export default function MonitoringView({ assets, department, notify, canWrite = 
         {assetStats ? (
           <>
             <div className="stat-strip">
-              <div><span>Latest coupon loss rate</span><strong>{fmt(assetStats.lastLoss, 2)} mg/day</strong></div>
-              <div><span>Change since first reading ({formatDate(assetStats.since)})</span><strong className={assetStats.change !== null && assetStats.change > 0 ? "up-bad" : ""}>{assetStats.change === null ? "—" : `${assetStats.change > 0 ? "+" : ""}${fmt(assetStats.change, 0)}%`}</strong></div>
-              <div><span>Latest injection rate</span><strong>{fmt(assetStats.lastRate, 1)} L/day</strong></div>
-              <div><span>Average injection rate ({assetStats.count} readings)</span><strong>{fmt(assetStats.avgRate, 1)} L/day</strong></div>
+              <div><span>Latest coupon loss rate</span><strong>{assetStats.lastLoss === null ? "—" : `${fmt(assetStats.lastLoss, 2)} mg/day`}</strong></div>
+              <div><span>Change since first coupon reading ({assetStats.since ? formatDate(assetStats.since) : "—"})</span><strong className={assetStats.change !== null && assetStats.change > 0 ? "up-bad" : ""}>{assetStats.change === null ? "—" : `${assetStats.change > 0 ? "+" : ""}${fmt(assetStats.change, 0)}%`}</strong></div>
+              <div><span>Latest injection rate</span><strong>{assetStats.lastRate === null ? "—" : `${fmt(assetStats.lastRate, 1)} L/day`}</strong></div>
+              <div><span>Average injection rate</span><strong>{assetStats.avgRate === null ? "—" : `${fmt(assetStats.avgRate, 1)} L/day`}</strong></div>
             </div>
             <LineChart points={points} unit={meta.unit} digits={meta.digits} />
             <div className="rule-note inline">
@@ -257,23 +285,28 @@ export default function MonitoringView({ assets, department, notify, canWrite = 
       </section>
 
       <section className="panel table-panel">
-        <div className="panel-heading table-heading"><div><div className="panel-kicker">MONITORING LOG</div><h2>Coupon and inhibitor readings</h2><p>All readings, newest first. The period filter does not apply because readings are logged periodically.</p></div></div>
+        <div className="panel-heading table-heading"><div><div className="panel-kicker">MONITORING LOG</div><h2>Mitigation and monitoring readings</h2><p>All readings, newest first. The period filter does not apply because readings are logged periodically.</p></div></div>
         <div className="table-toolbar">
-          <div className="search-box"><Search size={15} /><input placeholder="Search asset or coupon ID..." value={query} onChange={e => { setQuery(e.target.value); setPage(1); }} />{query && <button onClick={() => { setQuery(""); setPage(1); }} aria-label="Clear search"><X size={14} /></button>}</div>
+          <div className="search-box"><Search size={15} /><input placeholder="Search asset, workflow or coupon ID..." value={query} onChange={e => { setQuery(e.target.value); setPage(1); }} />{query && <button onClick={() => { setQuery(""); setPage(1); }} aria-label="Clear search"><X size={14} /></button>}</div>
           <span className="result-count">{rows.length} records</span>
         </div>
         <div className="table-scroll">
           <table>
-            <thead><tr><th>DATE</th><th>ASSET / ASSET ID</th><th>COUPON</th><th className="num-h">INITIAL (G)</th><th className="num-h">RETRIEVED (G)</th><th className="num-h">EXPOSURE (D)</th><th className="num-h">LOSS (MG)</th><th className="num-h">LOSS RATE (MG/DAY)</th><th>INHIBITOR</th><th className="num-h">INJECTED (L)</th><th className="num-h">INJ. RATE (L/DAY)</th><th>SOURCE</th>{canWrite && <th>ACTIONS</th>}</tr></thead>
+            <thead><tr><th>DATE</th><th>ASSET / ASSET ID</th><th>WORKFLOW</th><th>COUPON</th><th className="num-h">INITIAL (G)</th><th className="num-h">RETRIEVED (G)</th><th className="num-h">EXPOSURE (D)</th><th className="num-h">LOSS (MG)</th><th className="num-h">LOSS RATE (MG/DAY)</th><th>INHIBITOR</th><th className="num-h">INJECTED (L)</th><th className="num-h">INJ. RATE (L/DAY)</th><th>SAMPLE POINT</th><th className="num-h">pH</th><th className="num-h">CHLORIDE (MG/L)</th><th className="num-h">IRON (MG/L)</th><th>SCOPE</th><th>REFERENCE</th><th className="num-h">POTENTIAL (MV)</th><th className="num-h">CHAINAGE (M)</th><th className="num-h">TR VOLTAGE (V)</th><th className="num-h">TR CURRENT (A)</th><th>SOURCE</th>{canWrite && <th>ACTIONS</th>}</tr></thead>
             <tbody>
               {visible.map(r => { const a = getAsset(assets, r.assetId); return (
                 <tr key={r.id}>
                   <td className="date-cell">{formatDate(r.date)}</td>
                   <td><div className="asset-name">{a?.name}</div><div className="asset-id">{r.assetId}</div></td>
-                  <td>{r.couponId}</td>
-                  <td className="numeric">{fmt(r.couponInitialG, 3)}</td><td className="numeric">{fmt(r.couponFinalG, 3)}</td><td className="numeric">{r.exposureDays}</td>
-                  <td className="numeric">{fmt(weightLossMg(r), 1)}</td><td className="numeric strong-cell">{fmt(lossRateMgPerDay(r), 2)}</td>
-                  <td>{r.inhibitor || "—"}</td><td className="numeric">{fmt(r.injectedL, 1)}</td><td className="numeric">{fmt(r.injectionRateLpd, 1)}</td>
+                  <td><span className="discipline-tag">{r.workflow}</span></td><td>{r.couponId || "—"}</td>
+                  <td className="numeric">{r.couponInitialG === null ? "—" : fmt(r.couponInitialG, 3)}</td><td className="numeric">{r.couponFinalG === null ? "—" : fmt(r.couponFinalG, 3)}</td><td className="numeric">{r.exposureDays === null ? "—" : r.exposureDays}</td>
+                  <td className="numeric">{r.workflow === "Corrosion Coupon Reading" ? fmt(weightLossMg(r), 1) : "—"}</td><td className="numeric strong-cell">{r.workflow === "Corrosion Coupon Reading" ? fmt(lossRateMgPerDay(r), 2) : "—"}</td>
+                  <td>{r.inhibitor || "—"}</td><td className="numeric">{r.workflow === "Corrosion Inhibitor Injection" && r.injectedL !== null ? fmt(r.injectedL, 1) : "—"}</td><td className="numeric">{r.workflow === "Corrosion Inhibitor Injection" && r.injectionRateLpd !== null ? fmt(r.injectionRateLpd, 1) : "—"}</td>
+                  <td>{r.samplingPoint || "—"}</td><td className="numeric">{r.ph === null || r.ph === undefined ? "—" : fmt(r.ph, 2)}</td>
+                  <td className="numeric">{r.chlorideMgL == null ? "—" : fmt(r.chlorideMgL, 2)}</td><td className="numeric">{r.dissolvedIronMgL == null ? "—" : fmt(r.dissolvedIronMgL, 2)}</td>
+                  <td>{r.scope || "—"}</td><td>{r.referenceElectrode || "—"}</td><td className="numeric">{r.potentialMv == null ? "—" : fmt(r.potentialMv, 1)}</td>
+                  <td className="numeric">{r.chainageM == null ? "—" : fmt(r.chainageM, 1)}</td><td className="numeric">{r.outputVoltageV == null ? "—" : fmt(r.outputVoltageV, 2)}</td>
+                  <td className="numeric">{r.outputCurrentA == null ? "—" : fmt(r.outputCurrentA, 2)}</td>
                   <td><span className={`discipline-tag ${r.source === "Form" ? "tag-new" : ""}`}>{r.source}</span></td>
                   {canWrite && <td className="row-actions">
                     {confirmId === r.id ? (

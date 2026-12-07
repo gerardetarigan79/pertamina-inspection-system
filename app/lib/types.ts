@@ -19,6 +19,7 @@ export type ProductionRecord = {
   gas: number; // MMSCFD
   water: number; // BWPD
   oil: number; // BOPD
+  co2Content: number | null; // mol% (nullable when source does not provide it)
   source: string;
 };
 
@@ -39,23 +40,26 @@ export type InspectionRecord = {
   source: string;
 };
 
-/**
- * Routine corrosion monitoring entry (US-08): coupon weights and inhibitor
- * injection. Weights are stored in grams and injection in litres / L per day.
- */
+export type CorrosionWorkflow = "Corrosion Inhibitor Injection" | "Corrosion Coupon Reading" | "Water sampling" | "Cathodic Potential Reading" | "Close Interval Potential Reading" | "Transformer Rectifier Reading";
+
+/** Typed corrosion mitigation/monitoring record. Workflow-specific fields are nullable when inapplicable. */
 export type MonitoringRecord = {
   id: string;
+  workflow: CorrosionWorkflow;
   assetId: string;
   date: string; // YYYY-MM-DD
-  couponId: string;
-  couponInitialG: number;
-  couponFinalG: number;
-  exposureDays: number;
+  couponId: string | null;
+  couponInitialG: number | null;
+  couponFinalG: number | null;
+  exposureDays: number | null;
   inhibitor: string;
-  injectedL: number; // inhibitor volume injected
-  injectionRateLpd: number; // measured injection rate, L/day
+  injectedL: number | null; // inhibitor volume injected
+  injectionRateLpd: number | null; // measured injection rate, L/day
   notes: string;
   source: string;
+  samplingPoint?: string | null; ph?: number | null; chlorideMgL?: number | null; dissolvedIronMgL?: number | null;
+  scope?: string | null; referenceElectrode?: string | null; potentialMv?: number | null; chainageM?: number | null;
+  outputVoltageV?: number | null; outputCurrentA?: number | null;
 };
 
 /** Raw payload contracts for configured external source adapters. */

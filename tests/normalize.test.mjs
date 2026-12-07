@@ -39,7 +39,7 @@ test("production rows sum correctly after normalisation (no string concatenation
 
 test("monitoring rows average correctly after normalisation", () => {
   const rows = ["0.50", "60.46"].map(rate => normalizeMonitoring({
-    id: "1", assetId: "A", date: "2026-11-24", couponId: "C", couponInitialG: "10.0000", couponFinalG: "9.8500",
+    id: "1", workflow: "Corrosion Coupon Reading", assetId: "A", date: "2026-11-24", couponId: "C", couponInitialG: "10.0000", couponFinalG: "9.8500",
     exposureDays: "30", inhibitor: "", injectedL: "15.00", injectionRateLpd: rate, notes: "", source: "Form",
   }));
   const average = rows.reduce((s, r) => s + r.injectionRateLpd, 0) / rows.length;
@@ -52,4 +52,18 @@ test("asset numeric columns are normalised and NULL stays null", () => {
   assert.equal(asset.nominal_thickness, 12.7);
   assert.equal(asset.latest_thickness, null);
   assert.equal(asset.operating_pressure, 42.8);
+});
+
+test("monitoring normalizer preserves nullable measurements for different workflows", () => {
+  const row = normalizeMonitoring({
+    id: "2", workflow: "Water sampling", assetId: "A", date: "2026-12-01", couponId: null,
+    couponInitialG: null, couponFinalG: null, exposureDays: null, inhibitor: "", injectedL: null,
+    injectionRateLpd: null, notes: "", source: "Form", ph: "7.5",
+  });
+  assert.equal(row.couponInitialG, null);
+  assert.equal(row.couponFinalG, null);
+  assert.equal(row.exposureDays, null);
+  assert.equal(row.injectedL, null);
+  assert.equal(row.injectionRateLpd, null);
+  assert.equal(row.ph, 7.5);
 });
