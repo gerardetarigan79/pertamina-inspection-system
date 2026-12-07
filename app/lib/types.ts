@@ -40,13 +40,12 @@ export type InspectionRecord = {
   source: string;
 };
 
-/**
- * Routine corrosion monitoring entry (US-08): coupon weights and inhibitor
- * injection. Weights are stored in grams and injection in litres / L per day.
- */
+export type CorrosionWorkflow = "Corrosion Inhibitor Injection" | "Corrosion Coupon Reading" | "Water sampling" | "Cathodic Potential Reading" | "Close Interval Potential Reading" | "Transformer Rectifier Reading";
+
+/** Typed corrosion mitigation/monitoring record. Workflow-specific fields are nullable when inapplicable. */
 export type MonitoringRecord = {
   id: string;
-  workflow: import("./monitoring").FormValues["workflow"];
+  workflow: CorrosionWorkflow;
   assetId: string;
   date: string; // YYYY-MM-DD
   couponId: string;
