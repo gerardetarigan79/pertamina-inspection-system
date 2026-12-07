@@ -48,6 +48,10 @@ export function validate(v: FormValues, existing: MonitoringRecord[], assets: re
   if (!v.date) e.date = "Date is required.";
   else if (!isIsoDate(v.date)) e.date = "Enter a valid date.";
   else if (v.date > APP_TODAY) e.date = `Date cannot be after today (${formatDate(APP_TODAY)}).`;
+  const scopeAsset = getAsset(assets, v.assetId);
+  if (v.workflow === "Close Interval Potential Reading" && scopeAsset && scopeAsset.department !== "Pipeline") e.assetId = "Close Interval Potential Reading requires a Pipeline asset.";
+  if (["Cathodic Potential Reading", "Transformer Rectifier Reading"].includes(v.workflow) && scopeAsset && scopeAsset.department !== "Surface Facility") e.assetId = "This reading requires a Surface Facility asset.";
+  if (v.workflow === "Corrosion Coupon Reading") {
   const coupon = v.couponId.trim();
   if (!coupon) e.couponId = "Coupon ID is required.";
   else if (coupon.length > 30) e.couponId = "Coupon ID is too long (max 30 characters).";
@@ -61,32 +65,69 @@ export function validate(v: FormValues, existing: MonitoringRecord[], assets: re
   const days = parseNumber(v.exposureDays);
   if (Number.isNaN(days) || !Number.isInteger(days)) e.exposureDays = "Enter whole days.";
   else if (days < 1 || days > 365) e.exposureDays = "Exposure must be between 1 and 365 days.";
-  const injected = parseNumber(v.injectedL);
-  if (Number.isNaN(injected)) e.injectedL = "Enter the injected volume in litres.";
-  else if (injected < 0) e.injectedL = "Injected volume cannot be negative.";
-  else if (injected > 10_000_000) e.injectedL = "Injected volume exceeds the supported range.";
-  const rate = parseNumber(v.rateValue);
-  if (Number.isNaN(rate)) e.rateValue = "Enter the measured injection rate as a number, e.g. 2.5.";
-  else if (rate < 0) e.rateValue = "Injection rate cannot be negative.";
-  else if (rate * RATE_UNITS[v.rateUnit] > 10_000_000) e.rateValue = "Injection rate exceeds the supported range.";
   if (v.assetId && v.date && coupon && existing.some(r =>
-    r.assetId === v.assetId && r.date === v.date && r.couponId.toLowerCase() === coupon.toLowerCase()
-  )) {
-    e.couponId = "A record for this asset, date and coupon already exists.";
+    r.workflow === v.workflow && r.assetId === v.assetId && r.date === v.date && r.couponId.toLowerCase() === coupon.toLowerCase()
+  )) e.couponId = "A record for this asset, date and coupon already exists.";
+  }
+  if (v.workflow === "Corrosion Inhibitor Injection") {
+    const injected = parseNumber(v.injectedL), rate = parseNumber(v.rateValue);
+    if (!Number.isFinite(injected) || injected < 0) e.injectedL = "Enter a non-negative injected volume.";
+    if (!Number.isFinite(rate) || rate < 0) e.rateValue = "Enter a non-negative injection rate.";
+  }
+  const numberError = (value: string, name: string, min = -Infinity, max = Infinity) => {
+    if (!value.trim()) return undefined;
+    const n = parseNumber(value);
+    if (!Number.isFinite(n) || n < min || n > max) return `${name} must be a valid number between ${min} and ${max}.`;
+    return undefined;
+  };
+  if (v.workflow === "Water sampling") {
+    if (!v.samplingPoint.trim()) e.samplingPoint = "Sampling point is required.";
+    e.ph = numberError(v.ph, "pH", 0, 14);
+    e.chloride = numberError(v.chloride, "Chloride", 0);
+    e.iron = numberError(v.iron, "Dissolved iron", 0);
+  }
+  if (v.workflow === "Cathodic Potential Reading") {
+    if (!v.referenceElectrode.trim()) e.referenceElectrode = "Reference electrode is required.";
+    if (!v.potentialMv.trim()) e.potentialMv = "Potential is required.";
+    else e.potentialMv = numberError(v.potentialMv, "Potential");
+    if (!["Process Plant", "Structure"].includes(v.scope)) e.scope = "Choose Process Plant or Structure.";
+  }
+  if (v.workflow === "Close Interval Potential Reading") {
+    if (!v.referenceElectrode.trim()) e.referenceElectrode = "Reference electrode is required.";
+    e.chainageM = numberError(v.chainageM, "Chainage", 0);
+    if (!v.chainageM.trim()) e.chainageM = "Pipeline chainage is required.";
+    if (!v.potentialMv.trim()) e.potentialMv = "Potential is required.";
+    else e.potentialMv = numberError(v.potentialMv, "Potential");
+  }
+  if (v.workflow === "Transformer Rectifier Reading") {
+    if (!v.outputVoltage.trim()) e.outputVoltage = "Output voltage is required.";
+    else e.outputVoltage = numberError(v.outputVoltage, "Output voltage", 0);
+    if (!v.outputCurrent.trim()) e.outputCurrent = "Output current is required.";
+    else e.outputCurrent = numberError(v.outputCurrent, "Output current", 0);
+    if (v.scope !== "Process Plant") e.scope = "Transformer rectifier readings are for Process Plant.";
   }
   return e;
 }
 
 export function buildRecord(v: FormValues): MonitoringRecord {
   const f = WEIGHT_UNITS[v.weightUnit];
+  const coupon = v.workflow === "Corrosion Coupon Reading";
+  const injection = v.workflow === "Corrosion Inhibitor Injection";
+  const nullable = (value: string) => value.trim() === "" ? null : parseNumber(value);
   return {
-    id: "", // The database assigns the canonical record ID on insert.
-    assetId: v.assetId, date: v.date, couponId: v.couponId.trim().toUpperCase(),
-    couponInitialG: round(parseNumber(v.initial) * f, 4),
-    couponFinalG: round(parseNumber(v.retrieved) * f, 4),
-    exposureDays: parseNumber(v.exposureDays), inhibitor: v.inhibitor.trim(),
-    injectedL: round(parseNumber(v.injectedL), 2),
-    injectionRateLpd: round(parseNumber(v.rateValue) * RATE_UNITS[v.rateUnit], 2),
+    id: "", workflow: v.workflow,
+    assetId: v.assetId, date: v.date, couponId: coupon ? v.couponId.trim().toUpperCase() : "",
+    couponInitialG: coupon ? round(parseNumber(v.initial) * f, 4) : 0,
+    couponFinalG: coupon ? round(parseNumber(v.retrieved) * f, 4) : 0,
+    exposureDays: coupon ? parseNumber(v.exposureDays) : 1,
+    inhibitor: injection ? v.inhibitor.trim() : "",
+    injectedL: injection ? round(parseNumber(v.injectedL), 2) : 0,
+    injectionRateLpd: injection ? round(parseNumber(v.rateValue) * RATE_UNITS[v.rateUnit], 2) : 0,
     notes: v.notes.trim(), source: "Form",
+    samplingPoint: v.samplingPoint.trim() || null, ph: nullable(v.ph),
+    chlorideMgL: nullable(v.chloride), dissolvedIronMgL: nullable(v.iron),
+    scope: v.scope || null, referenceElectrode: v.referenceElectrode.trim() || null,
+    potentialMv: nullable(v.potentialMv), chainageM: nullable(v.chainageM),
+    outputVoltageV: nullable(v.outputVoltage), outputCurrentA: nullable(v.outputCurrent),
   };
 }
