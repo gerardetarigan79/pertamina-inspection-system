@@ -49,6 +49,10 @@ export function normalizeMonitoring(record: MonitoringRecord): MonitoringRecord 
     exposureDays: toNumber(record.exposureDays),
     injectedL: toNumber(record.injectedL),
     injectionRateLpd: toNumber(record.injectionRateLpd),
+    ph: toNullableNumber(record.ph), chlorideMgL: toNullableNumber(record.chlorideMgL),
+    dissolvedIronMgL: toNullableNumber(record.dissolvedIronMgL), potentialMv: toNullableNumber(record.potentialMv),
+    chainageM: toNullableNumber(record.chainageM), outputVoltageV: toNullableNumber(record.outputVoltageV),
+    outputCurrentA: toNullableNumber(record.outputCurrentA),
   };
 }
 
