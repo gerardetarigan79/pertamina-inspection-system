@@ -10,14 +10,19 @@ export type WeightUnit = keyof typeof WEIGHT_UNITS;
 export type RateUnit = keyof typeof RATE_UNITS;
 
 export type FormValues = {
+  workflow: "Corrosion Inhibitor Injection" | "Corrosion Coupon Reading" | "Water sampling" | "Cathodic Potential Reading" | "Close Interval Potential Reading" | "Transformer Rectifier Reading";
   assetId: string; date: string; couponId: string; weightUnit: WeightUnit;
   initial: string; retrieved: string; exposureDays: string; inhibitor: string;
   injectedL: string; rateValue: string; rateUnit: RateUnit; notes: string;
+  samplingPoint: string; ph: string; chloride: string; iron: string;
+  scope: string; referenceElectrode: string; potentialMv: string; chainageM: string;
+  outputVoltage: string; outputCurrent: string;
 };
 
 export const emptyForm = (assetId = ""): FormValues => ({
-  assetId, date: APP_TODAY, couponId: "", weightUnit: "g", initial: "", retrieved: "",
+  workflow: "Corrosion Coupon Reading", assetId, date: APP_TODAY, couponId: "", weightUnit: "g", initial: "", retrieved: "",
   exposureDays: "", inhibitor: "", injectedL: "", rateValue: "", rateUnit: "L/day", notes: "",
+  samplingPoint: "", ph: "", chloride: "", iron: "", scope: "Process Plant", referenceElectrode: "", potentialMv: "", chainageM: "", outputVoltage: "", outputCurrent: "",
 });
 
 export function parseNumber(text: string): number {
