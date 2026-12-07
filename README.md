@@ -163,7 +163,7 @@ US-03 uses the existing authentication tables and environment variables from PR 
 
 | Page or action | Permission | Admin | Inspector | Viewer |
 |---|---|:---:|:---:|:---:|
-| Overview, asset register, inspection records, corrosion monitoring, production data, asset condition | `read_workspace` | Yes | Yes | Yes |
+| Dashboard, assessment, asset evaluation, asset register, inspection records, corrosion mitigation and monitoring, production data, asset condition | `read_workspace` | Yes | Yes | Yes |
 | Data integration and pipeline CSV import | `import_data` | Yes | Yes | No |
 | Reports / alert review and CSV/PDF report export | `review_alerts` | Yes | Yes | No |
 | Work programs | `manage_work_programs` | Yes | Yes | No |

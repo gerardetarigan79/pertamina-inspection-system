@@ -7,7 +7,7 @@ import NotificationsBell from "./components/NotificationsBell";
 import {
   Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarDays, CheckCircle2, ChevronDown, ChevronRight,
   CircleHelp, Command, Database, FileSpreadsheet, Filter, Gauge, Layers3,
-  LayoutDashboard, Menu, LogOut, Search, Settings2, ShieldCheck,
+  ClipboardCheck, LayoutDashboard, Menu, LogOut, Search, Settings2, ShieldCheck,
   Waves, Wrench, X,
 } from "lucide-react";
 import ProductionView from "./components/ProductionView";
@@ -16,6 +16,9 @@ import AssetConditionView from "./components/AssetConditionView";
 import DataImportWorkspace from "./components/DataImportWorkspace";
 import MonitoringView from "./components/MonitoringView";
 import UnifiedInsightsView from "./components/UnifiedInsightsView";
+import DashboardView from "./components/DashboardView";
+import AssessmentView from "./components/AssessmentView";
+import type { FitStatus } from "./lib/assessment";
 import AssetManagement from "./components/AssetManagement";
 import WorkProgramsView from "./components/WorkProgramsView";
 import AlertsView from "./components/AlertsView";
@@ -41,7 +44,7 @@ type Asset = {
 
 
 const navGroups = [
-  { label: "WORKSPACE", items: [{ name: "Overview", icon: LayoutDashboard }, { name: "Alerts", icon: AlertTriangle }, { name: "Asset condition", icon: Activity }, { name: "Asset register", icon: Database }, { name: "Inspection records", icon: ShieldCheck }, { name: "Corrosion Mitigation and Monitoring", icon: Waves }, { name: "Production data", icon: Gauge }] },
+  { label: "WORKSPACE", items: [{ name: "Dashboard", icon: LayoutDashboard }, { name: "Assessment", icon: ClipboardCheck }, { name: "Asset evaluation", icon: Layers3 }, { name: "Alerts", icon: AlertTriangle }, { name: "Asset condition", icon: Activity }, { name: "Asset register", icon: Database }, { name: "Inspection records", icon: ShieldCheck }, { name: "Corrosion Mitigation and Monitoring", icon: Waves }, { name: "Production data", icon: Gauge }] },
   { label: "MANAGE", items: [{ name: "Data integration", icon: Layers3 }, { name: "Reports", icon: FileSpreadsheet }, { name: "Work programs", icon: Wrench }] },
 ];
 
@@ -54,7 +57,7 @@ export default function Home() {
       .then(payload => { if (payload?.success) setCurrentUser(payload.user); })
       .catch(() => setCurrentUser(null));
   }, []);
-  const [active, setActive] = useState("Overview");
+  const [active, setActive] = useState("Dashboard");
   const [openWorkProgramId, setOpenWorkProgramId] = useState<string | null>(null);
   useEffect(() => {
     if (!currentUser) return;
@@ -68,6 +71,8 @@ export default function Home() {
   const [selectedAssetId, setSelectedAssetId] = useState("");
   const openAsset = (assetId: string) => { setSelectedAssetId(assetId); setActive("Asset detail"); setSidebarOpen(false); };
   const openPage = (page: string) => { setActive(page); setSidebarOpen(false); };
+  const [assessmentFilter, setAssessmentFilter] = useState<FitStatus | "">("");
+  const openAssessment = (filter?: FitStatus) => { setAssessmentFilter(filter ?? ""); setActive("Assessment"); setSidebarOpen(false); };
   const [assets, setAssets] = useState<Asset[]>([]);
 const [assetsLoading, setAssetsLoading] = useState(true);
 const [assetsError, setAssetsError] = useState("");
@@ -125,8 +130,8 @@ const [assetsError, setAssetsError] = useState("");
         .map(group => ({ ...group, items: group.items.filter(item => canAccessPage(currentUser.role, item.name)) }))
         .filter(group => group.items.length > 0)
     : [];
-  const activePage = currentUser && canAccessPage(currentUser.role, active) ? active : "Overview";
-  const title = activePage === "Overview" ? "Overview" : activePage;
+  const activePage = currentUser && canAccessPage(currentUser.role, active) ? active : "Dashboard";
+  const title = activePage;
   return (
     <main className="app-shell">
       <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`}>
@@ -155,11 +160,11 @@ const [assetsError, setAssetsError] = useState("");
         </header>
 
         <div className="page-content">
-          <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-line"/> ASSET INTEGRITY / COMMAND CENTER</div><h1>{title === "Overview" ? <>Asset integrity overview<span className="wave">.</span></> : title}</h1><p className="page-subtitle">{activePage === "Overview" ? "A consolidated view of asset health, inspection activity, and operating conditions." : `Explore and manage ${activePage.toLowerCase()} across the inspection workspace.`}</p></div></div>
+          <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-line"/> ASSET INTEGRITY / COMMAND CENTER</div><h1>{title === "Dashboard" ? <>Asset integrity dashboard<span className="wave">.</span></> : title}</h1><p className="page-subtitle">{activePage === "Dashboard" ? "Key performance indicators for management reporting, fed by the Assessment page and the engineer pages." : activePage === "Assessment" ? "Fit-for-purpose conclusions and remaining life for every asset. These results feed the Dashboard." : activePage === "Asset evaluation" ? "Inspection and production evaluation per asset, with filters and export, for engineers." : `Explore and manage ${activePage.toLowerCase()} across the inspection workspace.`}</p></div></div>
 
           <div className="filter-row"><div className="filter-context"><span className="live-indicator"/> DATABASE-BACKED WORKSPACE <span className="filter-separator">/</span> <span>Values retrieved from Neon</span></div><div className="filters"><label className="select-wrap"><Filter size={14}/><select aria-label="Facility type" value={department} onChange={e => setDepartment(e.target.value)}><option value="All departments">All facility types</option><option value="Pipeline">Pipeline</option><option value="Surface Facility">Surface Facility</option></select><ChevronDown size={13}/></label><label className="select-wrap"><CalendarDays size={14}/><select value={period} onChange={e => setPeriod(e.target.value)}><option>Last 30 days</option><option>Last 7 days</option><option>Last 90 days</option></select><ChevronDown size={13}/></label></div></div>
 
-          {activePage === "Overview" ? <UnifiedInsightsView department={department} notify={notify} canExport={!!currentUser && canPerformAction(currentUser.role, "export_reports")} onOpenAlerts={() => openPage("Alerts")} onOpenAsset={openAsset}/> : activePage === "Reports" ? <ReportsView assets={registeredAssets} assetsLoading={assetsLoading} assetsError={assetsError} department={department} canExport={!!currentUser && canPerformAction(currentUser.role, "export_reports")} notify={notify} onOpenAsset={openAsset}/> : activePage === "Asset register" ? (
+          {activePage === "Dashboard" ? <DashboardView assets={registeredAssets} assetsLoading={assetsLoading} assetsError={assetsError} department={department} onOpenAssessment={openAssessment} onOpenPage={openPage}/> : activePage === "Assessment" ? <AssessmentView assets={registeredAssets} assetsLoading={assetsLoading} assetsError={assetsError} department={department} canExport={!!currentUser && canPerformAction(currentUser.role, "export_reports")} notify={notify} onOpenAsset={openAsset} initialFilter={assessmentFilter}/> : activePage === "Asset evaluation" ? <UnifiedInsightsView department={department} notify={notify} canExport={!!currentUser && canPerformAction(currentUser.role, "export_reports")} onOpenAlerts={() => openPage("Alerts")} onOpenAsset={openAsset}/> : activePage === "Reports" ? <ReportsView assets={registeredAssets} assetsLoading={assetsLoading} assetsError={assetsError} department={department} canExport={!!currentUser && canPerformAction(currentUser.role, "export_reports")} notify={notify} onOpenAsset={openAsset}/> : activePage === "Asset register" ? (
   <AssetManagement
     assets={assets}
     filteredAssets={filtered}
@@ -175,10 +180,10 @@ const [assetsError, setAssetsError] = useState("");
 ) : activePage === "Production data" ? <ProductionView assets={registeredAssets} department={department} period={period} notify={notify}/>
           : activePage === "Inspection records" ? (department === "Pipeline" ? <DataImportWorkspace knownAssetIds={assets.map(a => a.asset_id)} canImport={!!currentUser && canPerformAction(currentUser.role, "import_pipeline_inspections")} canImportMonitoring={!!currentUser && canPerformAction(currentUser.role, "create_monitoring_record")} onInspectionImported={n => notify(`${n} pipeline inspection records saved to Neon.`)} onMonitoringImported={n => notify(`${n} corrosion monitoring records saved to Neon.`)} /> : <InspectionView assets={registeredAssets} department={department} period={period} notify={notify}/>)          : activePage === "Corrosion Mitigation and Monitoring" ? <MonitoringView assets={registeredAssets} department={department} canWrite={!!currentUser && canPerformAction(currentUser.role, "create_monitoring_record")} notify={notify}/>
           : activePage === "Work programs" ? <WorkProgramsView assets={assets} assetsLoading={assetsLoading} assetsError={assetsError} canManage={!!currentUser && hasPermission(currentUser.role, "manage_work_programs")} notify={notify} openProgramId={openWorkProgramId} onOpenProgramHandled={clearOpenWorkProgramId}/>
-          : activePage === "Asset condition" ? <AssetConditionView assets={registeredAssets} assetsLoading={assetsLoading} assetsError={assetsError} department={department} period={period} notify={notify} initialCondition="All" onBack={() => setActive("Overview")} onOpenAsset={openAsset}/>
+          : activePage === "Asset condition" ? <AssetConditionView assets={registeredAssets} assetsLoading={assetsLoading} assetsError={assetsError} department={department} period={period} notify={notify} initialCondition="All" onBack={() => setActive("Dashboard")} onOpenAsset={openAsset}/>
           : activePage === "Alerts" ? <AlertsView assets={registeredAssets} assetsLoading={assetsLoading} assetsError={assetsError} department={department} canReview={!!currentUser && canPerformAction(currentUser.role, "review_alert")} notify={notify} onOpenAsset={openAsset} onOpenWorkPrograms={() => openPage("Work programs")}/>
           : activePage === "Asset detail" ? <AssetDetailView assets={registeredAssets} assetsLoading={assetsLoading} assetsError={assetsError} assetId={selectedAssetId} onSelectAsset={setSelectedAssetId} notify={notify} onOpenAlerts={() => openPage("Alerts")} onOpenWorkPrograms={() => openPage("Work programs")}/>
-          : <section className="panel placeholder-panel"><div className="placeholder-icon"><Command size={25}/></div><div className="panel-kicker">{activePage.toUpperCase()}</div><h2>{activePage} workspace</h2><p>This section is not connected to an active backend workflow yet. No sample records are generated for this view.</p><button className="button button-primary" onClick={() => setActive("Overview")}>Back to overview</button></section>}
+          : <section className="panel placeholder-panel"><div className="placeholder-icon"><Command size={25}/></div><div className="panel-kicker">{activePage.toUpperCase()}</div><h2>{activePage} workspace</h2><p>This section is not connected to an active backend workflow yet. No sample records are generated for this view.</p><button className="button button-primary" onClick={() => setActive("Dashboard")}>Back to dashboard</button></section>}
           <footer className="footer"><span>PHM INTELLIGENCE <span className="footer-sep">/</span> INTERNAL WORKSPACE</span><span>Database-backed workspace · Neon records</span><span>v0.1.0</span></footer>
         </div>
       </section>

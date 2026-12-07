@@ -1,4 +1,5 @@
 import type { AlertWithReview } from "./alerts";
+import type { AssessmentSummary, AssetAssessment } from "./assessment";
 import type { MonitoringRecord, ProductionRecord } from "./types";
 
 /**
@@ -144,4 +145,66 @@ export function buildReportCsv(input: ReportInput): string {
 export function reportFilename(now: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `pertamina-asset-report-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}.csv`;
+}
+
+/* ------------------------------ Assessment report ------------------------------ */
+
+export type AssessmentReportInput = {
+  generatedAt: string; // ISO timestamp
+  scope: string[]; // human-readable filter lines
+  assumptions: string[]; // rule and definitions that the conclusions depend on
+  summary: AssessmentSummary;
+  assessments: AssetAssessment[];
+};
+
+const lifeCell = (years: number | null) =>
+  years === null ? "Not estimable" : years === Number.POSITIVE_INFINITY ? "No measurable corrosion" : years <= 0 ? "0 (not fit)" : years.toFixed(1);
+
+export function buildAssessmentRows(input: AssessmentReportInput): unknown[][] {
+  const { summary: s } = input;
+  return [
+    ["PERTAMINA ASSET ASSESSMENT REPORT"],
+    ["Generated at", input.generatedAt],
+    ...input.scope.map(line => ["Filter", line]),
+    ...input.assumptions.map(line => ["Assumption", line]),
+    [],
+    ["KEY PERFORMANCE INDICATORS"],
+    ["Indicator", "Assets"],
+    ["Total assets", s.total],
+    ["Inspected this year", s.inspectedThisYear],
+    ["Not inspected this year", s.notInspectedThisYear],
+    ["Fit for purpose", s.fit],
+    ["Not fit for purpose", s.notFit],
+    ["Not assessed (not enough data)", s.notAssessed],
+    [],
+    ["TOTAL ASSETS BY TYPE"],
+    ["Asset type", "Assets"],
+    ...s.byAssetType.map(t => [t.label, t.count]),
+    [],
+    ["REMAINING LIFE"],
+    ["Indicator", "Assets"],
+    ["Fit up to 5 years ahead (cumulative)", s.life.fit5],
+    ["Fit up to 10 years ahead (cumulative)", s.life.fit10],
+    ["Needs repair in 1-3 years", s.life.repair1to3],
+    ["Needs repair in 3-5 years", s.life.repair3to5],
+    ["Needs action within 1 year (includes not fit)", s.life.under1],
+    ["Remaining life not estimable", s.life.unknown],
+    [],
+    ["ASSET CONCLUSIONS"],
+    ["Asset ID", "Asset name", "Facility type", "Asset type", "Inspected this year", "Latest inspection", "Lowest thickness (mm)", "Minimum allowable (mm)", "Minimum allowable source", "Worst wall loss (%)", "Corrosion rate (mm/yr)", "Remaining life (years)", "Remaining life band", "Conclusion", "Basis"],
+    ...input.assessments.map(a => [
+      a.assetId, a.assetName, a.department, a.assetType, a.inspectedThisYear ? "Yes" : "No", a.latestInspectionDate ?? "",
+      fixed(a.lowestThicknessMm, 2), fixed(a.minAllowableMm, 2), a.minAllowableSource ?? "", fixed(a.wallLossPct, 1),
+      fixed(a.corrosionRateMmYr, 3), lifeCell(a.remainingLifeYears), a.lifeBucket, a.conclusion, a.basis.join(" | "),
+    ]),
+  ];
+}
+
+export function buildAssessmentCsv(input: AssessmentReportInput): string {
+  return "﻿" + buildAssessmentRows(input).map(row => row.map(csvCell).join(",")).join("\r\n");
+}
+
+export function assessmentFilename(now: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `pertamina-assessment-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}.csv`;
 }

@@ -9,7 +9,10 @@ import {
 } from "../app/lib/permissions.ts";
 
 test("viewer has read-only access to workspace pages", () => {
-  assert.equal(canAccessPage("viewer", "Overview"), true);
+  assert.equal(canAccessPage("viewer", "Dashboard"), true);
+  assert.equal(canAccessPage("viewer", "Assessment"), true);
+  assert.equal(canAccessPage("viewer", "Asset evaluation"), true);
+  assert.equal(canAccessPage("viewer", "Overview"), false, "the old name no longer exists");
   assert.equal(canAccessPage("viewer", "Asset register"), true);
   assert.equal(canAccessPage("viewer", "Inspection records"), true);
   assert.equal(canAccessPage("viewer", "Asset condition"), true);
@@ -28,7 +31,7 @@ test("inspector receives operational pages but not administrator-only pages", ()
 });
 
 test("admin can access all defined pages", () => {
-  const pages = ["Overview", "Asset register", "Inspection records", "Corrosion monitoring",
+  const pages = ["Dashboard", "Assessment", "Asset evaluation", "Asset register", "Inspection records", "Corrosion Mitigation and Monitoring",
     "Production data", "Asset condition", "Data integration", "Reports", "Work programs", "User management"];
   for (const page of pages) assert.equal(canAccessPage("admin", page), true);
 });

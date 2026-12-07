@@ -36,7 +36,9 @@ export function isRole(value: unknown): value is Role {
  * the workspace navigation. API handlers still enforce permissions server-side.
  */
 export const PAGE_PERMISSIONS: Readonly<Record<string, Permission>> = {
-  "Overview": "read_workspace",
+  "Dashboard": "read_workspace",
+  "Assessment": "read_workspace",
+  "Asset evaluation": "read_workspace",
   "Asset register": "read_workspace",
   "Inspection records": "read_workspace",
   "Corrosion Mitigation and Monitoring": "read_workspace",
