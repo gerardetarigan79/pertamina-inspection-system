@@ -68,7 +68,7 @@ export function validate(v: FormValues, existing: MonitoringRecord[], assets: re
   if (Number.isNaN(days) || !Number.isInteger(days)) e.exposureDays = "Enter whole days.";
   else if (days < 1 || days > 365) e.exposureDays = "Exposure must be between 1 and 365 days.";
   if (v.assetId && v.date && coupon && existing.some(r =>
-    r.workflow === v.workflow && r.assetId === v.assetId && r.date === v.date && r.couponId.toLowerCase() === coupon.toLowerCase()
+    r.workflow === v.workflow && r.assetId === v.assetId && r.date === v.date && (r.couponId ?? "").toLowerCase() === coupon.toLowerCase()
   )) e.couponId = "A record for this asset, date and coupon already exists.";
   }
   if (v.workflow === "Corrosion Inhibitor Injection") {
