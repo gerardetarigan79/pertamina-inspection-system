@@ -80,8 +80,8 @@ export default function MonitoringView({ assets, department, notify, canWrite = 
     try {
       await add(buildRecord(form));
       const hidden = department !== "All departments" && getAsset(assets, form.assetId)?.department !== department;
-      notify(`Monitoring record saved for ${form.assetId}.${hidden ? " It is hidden by the current department filter." : ""}`);
-      setForm({ ...emptyForm(form.assetId), date: form.date, weightUnit: form.weightUnit, rateUnit: form.rateUnit, inhibitor: form.inhibitor });
+      notify(`${form.workflow} saved for ${form.assetId}.${hidden ? " It is hidden by the current department filter." : ""}`);
+      setForm({ ...emptyForm(form.assetId), date: form.date, weightUnit: form.weightUnit, rateUnit: form.rateUnit, inhibitor: form.inhibitor, workflow: form.workflow });
       setSubmitted(false);
       setPage(1);
     } catch (error) {
@@ -105,7 +105,7 @@ export default function MonitoringView({ assets, department, notify, canWrite = 
   const selectedAsset = getAsset(assets, selected);
   const meta = SERIES.find(s => s.key === seriesKey)!;
 
-  const assetRecords = useMemo(() => scoped.filter(r => r.assetId === selected).sort((a, b) => a.date.localeCompare(b.date)), [scoped, selected]);
+  const assetRecords = useMemo(() => scoped.filter(r => r.assetId === selected && r.workflow === "Corrosion Coupon Reading").sort((a, b) => a.date.localeCompare(b.date)), [scoped, selected]);
   const points = useMemo(
     () => assetRecords.map(r => ({ date: r.date, value: seriesKey === "loss" ? lossRateMgPerDay(r) : seriesKey === "rate" ? r.injectionRateLpd : r.injectedL })),
     [assetRecords, seriesKey],
@@ -124,15 +124,17 @@ export default function MonitoringView({ assets, department, notify, canWrite = 
     const latest = new Map<string, (typeof scoped)[number]>();
     for (const r of scoped) { const p = latest.get(r.assetId); if (!p || r.date > p.date) latest.set(r.assetId, r); }
     const items = [...latest.values()];
-    const top = items.reduce<(typeof items)[number] | null>((m, r) => (!m || lossRateMgPerDay(r) > lossRateMgPerDay(m) ? r : m), null);
-    const avgRate = items.length ? items.reduce((s, r) => s + r.injectionRateLpd, 0) / items.length : null;
+    const couponItems = items.filter(r => r.workflow === "Corrosion Coupon Reading");
+    const top = couponItems.reduce<(typeof items)[number] | null>((m, r) => (!m || lossRateMgPerDay(r) > lossRateMgPerDay(m) ? r : m), null);
+    const injectionItems = items.filter(r => r.workflow === "Corrosion Inhibitor Injection");
+    const avgRate = injectionItems.length ? injectionItems.reduce((s, r) => s + r.injectionRateLpd, 0) / injectionItems.length : null;
     return { top, avgRate };
   }, [scoped]);
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     return scoped
-      .filter(r => !q || r.assetId.toLowerCase().includes(q) || r.couponId.toLowerCase().includes(q) || (getAsset(assets, r.assetId)?.name.toLowerCase().includes(q) ?? false))
+      .filter(r => !q || r.assetId.toLowerCase().includes(q) || r.couponId.toLowerCase().includes(q) || r.workflow.toLowerCase().includes(q) || (getAsset(assets, r.assetId)?.name.toLowerCase().includes(q) ?? false))
       .sort((a, b) => b.date.localeCompare(a.date) || a.assetId.localeCompare(b.assetId));
   }, [scoped, query, assets]);
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
@@ -212,7 +214,13 @@ export default function MonitoringView({ assets, department, notify, canWrite = 
           </div>
         </form>
       </section>}
-      {!canWrite && <section className="panel"><p className="page-subtitle">Read-only access: your role can view monitoring data but cannot create or delete readings.</p></section>}
+      <section className="panel">
+        <div className="panel-heading"><div><div className="panel-kicker">WORKFLOW CATALOG</div><h2>Corrosion Mitigation and Monitoring</h2><p>Choose the operational reading type and follow the relevant asset scope.</p></div></div>
+        <div className="param-tabs" role="list">
+          {["Corrosion Inhibitor Injection", "Corrosion Coupon Reading", "Water sampling", "Cathodic Potential Reading · Process Plant / Structure", "Close Interval Potential Reading · Pipeline", "Transformer Rectifier Reading · Process Plant"].map(name => <span key={name} className="discipline-tag">{name}</span>)}
+        </div>
+        {!canWrite && <p className="page-subtitle">Read-only access: your role can view monitoring data but cannot create or delete readings.</p>}
+      </section>
 
       <div className="metric-grid">
         <div className="metric-card"><div className="metric-top"><span>Monitoring records</span><span className="metric-icon blue"><Database size={18} /></span></div><div className="metric-value">{scoped.length}</div><div className="metric-change">{scoped.filter(r => r.source === "Form").length} added through the form</div></div>
@@ -266,16 +274,16 @@ export default function MonitoringView({ assets, department, notify, canWrite = 
         </div>
         <div className="table-scroll">
           <table>
-            <thead><tr><th>DATE</th><th>ASSET / ASSET ID</th><th>COUPON</th><th className="num-h">INITIAL (G)</th><th className="num-h">RETRIEVED (G)</th><th className="num-h">EXPOSURE (D)</th><th className="num-h">LOSS (MG)</th><th className="num-h">LOSS RATE (MG/DAY)</th><th>INHIBITOR</th><th className="num-h">INJECTED (L)</th><th className="num-h">INJ. RATE (L/DAY)</th><th>SOURCE</th>{canWrite && <th>ACTIONS</th>}</tr></thead>
+            <thead><tr><th>DATE</th><th>ASSET / ASSET ID</th><th>WORKFLOW</th><th>COUPON</th><th className="num-h">INITIAL (G)</th><th className="num-h">RETRIEVED (G)</th><th className="num-h">EXPOSURE (D)</th><th className="num-h">LOSS (MG)</th><th className="num-h">LOSS RATE (MG/DAY)</th><th>INHIBITOR</th><th className="num-h">INJECTED (L)</th><th className="num-h">INJ. RATE (L/DAY)</th><th>SOURCE</th>{canWrite && <th>ACTIONS</th>}</tr></thead>
             <tbody>
               {visible.map(r => { const a = getAsset(assets, r.assetId); return (
                 <tr key={r.id}>
                   <td className="date-cell">{formatDate(r.date)}</td>
                   <td><div className="asset-name">{a?.name}</div><div className="asset-id">{r.assetId}</div></td>
-                  <td>{r.couponId}</td>
-                  <td className="numeric">{fmt(r.couponInitialG, 3)}</td><td className="numeric">{fmt(r.couponFinalG, 3)}</td><td className="numeric">{r.exposureDays}</td>
-                  <td className="numeric">{fmt(weightLossMg(r), 1)}</td><td className="numeric strong-cell">{fmt(lossRateMgPerDay(r), 2)}</td>
-                  <td>{r.inhibitor || "—"}</td><td className="numeric">{fmt(r.injectedL, 1)}</td><td className="numeric">{fmt(r.injectionRateLpd, 1)}</td>
+                  <td><span className="discipline-tag">{r.workflow}</span></td><td>{r.couponId || "—"}</td>
+                  <td className="numeric">{r.couponInitialG ? fmt(r.couponInitialG, 3) : "—"}</td><td className="numeric">{r.couponFinalG ? fmt(r.couponFinalG, 3) : "—"}</td><td className="numeric">{r.exposureDays > 1 ? r.exposureDays : "—"}</td>
+                  <td className="numeric">{r.workflow === "Corrosion Coupon Reading" ? fmt(weightLossMg(r), 1) : "—"}</td><td className="numeric strong-cell">{r.workflow === "Corrosion Coupon Reading" ? fmt(lossRateMgPerDay(r), 2) : "—"}</td>
+                  <td>{r.inhibitor || "—"}</td><td className="numeric">{r.workflow === "Corrosion Inhibitor Injection" ? fmt(r.injectedL, 1) : "—"}</td><td className="numeric">{r.workflow === "Corrosion Inhibitor Injection" ? fmt(r.injectionRateLpd, 1) : "—"}</td>
                   <td><span className={`discipline-tag ${r.source === "Form" ? "tag-new" : ""}`}>{r.source}</span></td>
                   {canWrite && <td className="row-actions">
                     {confirmId === r.id ? (
