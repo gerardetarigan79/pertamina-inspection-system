@@ -30,8 +30,10 @@ export function parseNumber(text: string): number {
   return t === "" || !/^-?\d*\.?\d+$/.test(t) ? NaN : Number(t);
 }
 
-export const weightLossMg = (r: MonitoringRecord) => (r.couponInitialG - r.couponFinalG) * 1000;
-export const lossRateMgPerDay = (r: MonitoringRecord) => weightLossMg(r) / r.exposureDays;
+export const weightLossMg = (r: MonitoringRecord) =>
+  r.couponInitialG === null || r.couponFinalG === null ? Number.NaN : (r.couponInitialG - r.couponFinalG) * 1000;
+export const lossRateMgPerDay = (r: MonitoringRecord) =>
+  r.exposureDays === null || r.exposureDays <= 0 ? Number.NaN : weightLossMg(r) / r.exposureDays;
 export type FormErrors = Partial<Record<keyof FormValues, string>>;
 
 function isIsoDate(value: string): boolean {
