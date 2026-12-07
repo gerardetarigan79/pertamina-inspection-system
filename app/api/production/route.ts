@@ -15,6 +15,7 @@ export async function GET(request: NextRequest) {
              to_char(p.reading_date, 'YYYY-MM-DD') AS date,
              p.pressure_bar AS pressure, p.temperature_c AS temperature,
              p.gas_mmscfd AS gas, p.water_bwpd AS water, p.oil_bopd AS oil,
+             p.co2_content AS "co2Content",
              p.source_system AS source
       FROM production_readings p
       JOIN assets a ON a.asset_id = p.asset_id
