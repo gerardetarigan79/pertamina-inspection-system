@@ -145,7 +145,7 @@ export default function MonitoringView({ assets, department, notify, canWrite = 
     <>
       {canWrite && <section className="panel form-panel">
         <div className="panel-heading">
-          <div><div className="panel-kicker">NEW MITIGATION / MONITORING ENTRY</div><h2>Log a corrosion mitigation or monitoring reading</h2><p>Select the workflow first; required fields adapt to the selected monitoring method.</p></div>
+          <div><div className="panel-kicker">NEW MITIGATION / MONITORING ENTRY</div><h2>Log a corrosion mitigation or monitoring reading</h2><p>Choose the workflow first; the form shows the measurements needed for that activity.</p></div>
           <span className="source-count">REQUIRED *</span>
         </div>
         <form onSubmit={submit} noValidate>
@@ -163,14 +163,14 @@ export default function MonitoringView({ assets, department, notify, canWrite = 
             <Field label="Asset" htmlFor={id("assetId")} error={errors.assetId} required>
               <select id={id("assetId")} value={form.assetId} onChange={e => set("assetId", e.target.value)} aria-invalid={!!errors.assetId} disabled={!assets.length}>
                 <option value="">Select asset…</option>
-                {assets.filter(a => form.workflow === "Close Interval Potential Reading" ? a.department === "Pipeline" : form.workflow === "Cathodic Potential Reading" || form.workflow === "Transformer Rectifier Reading" ? a.department === "Surface Facility" : true).map(a => <option key={a.id} value={a.id}>{a.id} — {a.name}</option>)}
+                {assets.filter(a => form.workflow === "Close Interval Potential Reading" ? a.department === "Pipeline" : ["Cathodic Potential Reading", "Transformer Rectifier Reading"].includes(form.workflow) ? a.department === "Surface Facility" : true).map(a => <option key={a.id} value={a.id}>{a.id} — {a.name}</option>)}
               </select>
             </Field>
             <Field label="Reading date" htmlFor={id("date")} error={errors.date} required>
               <input id={id("date")} type="date" max={APP_TODAY} value={form.date} onChange={e => set("date", e.target.value)} aria-invalid={!!errors.date} />
             </Field>
             {form.workflow === "Corrosion Coupon Reading" && <>
-              <Field label="Coupon ID" htmlFor={id("couponId")} error={errors.couponId} required><input id={id("couponId")} type="text" value={form.couponId} onChange={e => set("couponId", e.target.value)} maxLength={40} /></Field>
+              <Field label="Coupon ID" htmlFor={id("couponId")} error={errors.couponId} required><input id={id("couponId")} value={form.couponId} onChange={e => set("couponId", e.target.value)} maxLength={30} /></Field>
               <Field label="Exposure (days)" htmlFor={id("exposureDays")} error={errors.exposureDays} required><input id={id("exposureDays")} type="number" min="1" max="365" value={form.exposureDays} onChange={e => set("exposureDays", e.target.value)} /></Field>
               <Field label="Initial coupon weight (g)" htmlFor={id("initial")} error={errors.initial} required><input id={id("initial")} type="number" min="0.0001" step="any" value={form.initial} onChange={e => set("initial", e.target.value)} /></Field>
               <Field label="Retrieved coupon weight (g)" htmlFor={id("retrieved")} error={errors.retrieved} required><input id={id("retrieved")} type="number" min="0" step="any" value={form.retrieved} onChange={e => set("retrieved", e.target.value)} /></Field>
@@ -181,29 +181,29 @@ export default function MonitoringView({ assets, department, notify, canWrite = 
               <Field label="Injection rate (L/day)" htmlFor={id("rateValue")} error={errors.rateValue} required><input id={id("rateValue")} type="number" min="0" step="any" value={form.rateValue} onChange={e => set("rateValue", e.target.value)} /></Field>
             </>}
             {form.workflow === "Water sampling" && <>
-              <Field label="Sampling point" htmlFor={id("samplingPoint")} required><input id={id("samplingPoint")} value={form.samplingPoint} onChange={e => set("samplingPoint", e.target.value)} maxLength={100} /></Field>
-              <Field label="pH" htmlFor={id("ph")}><input id={id("ph")} type="number" min="0" max="14" step="any" value={form.ph} onChange={e => set("ph", e.target.value)} /></Field>
-              <Field label="Chloride (mg/L)" htmlFor={id("chloride")}><input id={id("chloride")} type="number" min="0" step="any" value={form.chloride} onChange={e => set("chloride", e.target.value)} /></Field>
-              <Field label="Dissolved iron (mg/L)" htmlFor={id("iron")}><input id={id("iron")} type="number" min="0" step="any" value={form.iron} onChange={e => set("iron", e.target.value)} /></Field>
+              <Field label="Sampling point" htmlFor={id("samplingPoint")} error={errors.samplingPoint} required><input id={id("samplingPoint")} value={form.samplingPoint} onChange={e => set("samplingPoint", e.target.value)} maxLength={100} /></Field>
+              <Field label="pH" htmlFor={id("ph")} error={errors.ph}><input id={id("ph")} type="number" min="0" max="14" step="any" value={form.ph} onChange={e => set("ph", e.target.value)} /></Field>
+              <Field label="Chloride (mg/L)" htmlFor={id("chloride")} error={errors.chloride}><input id={id("chloride")} type="number" min="0" step="any" value={form.chloride} onChange={e => set("chloride", e.target.value)} /></Field>
+              <Field label="Dissolved iron (mg/L)" htmlFor={id("iron")} error={errors.iron}><input id={id("iron")} type="number" min="0" step="any" value={form.iron} onChange={e => set("iron", e.target.value)} /></Field>
             </>}
             {form.workflow === "Cathodic Potential Reading" && <>
-              <Field label="Reading scope" htmlFor={id("scope")} required><select id={id("scope")} value={form.scope} onChange={e => set("scope", e.target.value)}><option>Process Plant</option><option>Structure</option></select></Field>
-              <Field label="Reference electrode" htmlFor={id("referenceElectrode")} required><input id={id("referenceElectrode")} value={form.referenceElectrode} onChange={e => set("referenceElectrode", e.target.value)} maxLength={60} /></Field>
-              <Field label="Potential (mV)" htmlFor={id("potentialMv")} required><input id={id("potentialMv")} type="number" step="any" value={form.potentialMv} onChange={e => set("potentialMv", e.target.value)} /></Field>
+              <Field label="Reading scope" htmlFor={id("scope")} error={errors.scope} required><select id={id("scope")} value={form.scope} onChange={e => set("scope", e.target.value)}><option>Process Plant</option><option>Structure</option></select></Field>
+              <Field label="Reference electrode" htmlFor={id("referenceElectrode")} error={errors.referenceElectrode} required><input id={id("referenceElectrode")} value={form.referenceElectrode} onChange={e => set("referenceElectrode", e.target.value)} maxLength={60} /></Field>
+              <Field label="Potential (mV)" htmlFor={id("potentialMv")} error={errors.potentialMv} required><input id={id("potentialMv")} type="number" step="any" value={form.potentialMv} onChange={e => set("potentialMv", e.target.value)} /></Field>
             </>}
             {form.workflow === "Close Interval Potential Reading" && <>
-              <Field label="Pipeline chainage (m)" htmlFor={id("chainageM")} required><input id={id("chainageM")} type="number" min="0" step="any" value={form.chainageM} onChange={e => set("chainageM", e.target.value)} /></Field>
-              <Field label="Potential (mV)" htmlFor={id("potentialMv")} required><input id={id("potentialMv")} type="number" step="any" value={form.potentialMv} onChange={e => set("potentialMv", e.target.value)} /></Field>
-              <Field label="Reference electrode" htmlFor={id("referenceElectrode")} required><input id={id("referenceElectrode")} value={form.referenceElectrode} onChange={e => set("referenceElectrode", e.target.value)} maxLength={60} /></Field>
+              <Field label="Pipeline chainage (m)" htmlFor={id("chainageM")} error={errors.chainageM} required><input id={id("chainageM")} type="number" min="0" step="any" value={form.chainageM} onChange={e => set("chainageM", e.target.value)} /></Field>
+              <Field label="Potential (mV)" htmlFor={id("potentialMv")} error={errors.potentialMv} required><input id={id("potentialMv")} type="number" step="any" value={form.potentialMv} onChange={e => set("potentialMv", e.target.value)} /></Field>
+              <Field label="Reference electrode" htmlFor={id("referenceElectrode")} error={errors.referenceElectrode} required><input id={id("referenceElectrode")} value={form.referenceElectrode} onChange={e => set("referenceElectrode", e.target.value)} maxLength={60} /></Field>
             </>}
             {form.workflow === "Transformer Rectifier Reading" && <>
-              <Field label="Reading scope" htmlFor={id("scope")} required><select id={id("scope")} value={form.scope} onChange={e => set("scope", e.target.value)}><option>Process Plant</option></select></Field>
-              <Field label="Output voltage (V)" htmlFor={id("outputVoltage")} required><input id={id("outputVoltage")} type="number" min="0" step="any" value={form.outputVoltage} onChange={e => set("outputVoltage", e.target.value)} /></Field>
-              <Field label="Output current (A)" htmlFor={id("outputCurrent")} required><input id={id("outputCurrent")} type="number" min="0" step="any" value={form.outputCurrent} onChange={e => set("outputCurrent", e.target.value)} /></Field>
+              <Field label="Reading scope" htmlFor={id("scope")} error={errors.scope} required><select id={id("scope")} value={form.scope} onChange={e => set("scope", e.target.value)}><option>Process Plant</option></select></Field>
+              <Field label="Output voltage (V)" htmlFor={id("outputVoltage")} error={errors.outputVoltage} required><input id={id("outputVoltage")} type="number" min="0" step="any" value={form.outputVoltage} onChange={e => set("outputVoltage", e.target.value)} /></Field>
+              <Field label="Output current (A)" htmlFor={id("outputCurrent")} error={errors.outputCurrent} required><input id={id("outputCurrent")} type="number" min="0" step="any" value={form.outputCurrent} onChange={e => set("outputCurrent", e.target.value)} /></Field>
               <Field label="Reference electrode / test point" htmlFor={id("referenceElectrode")}><input id={id("referenceElectrode")} value={form.referenceElectrode} onChange={e => set("referenceElectrode", e.target.value)} maxLength={60} /></Field>
             </>}
             {form.workflow !== "Corrosion Coupon Reading" && form.workflow !== "Corrosion Inhibitor Injection" && <Field label="Notes" htmlFor={id("notes")}><input id={id("notes")} value={form.notes} onChange={e => set("notes", e.target.value)} maxLength={200} /></Field>}
-            {form.workflow === "Corrosion Coupon Reading" && <div className="form-preview" aria-live="polite"><span>Calculated on save</span><div><p><b>{preview.lossMg === null ? "—" : `${fmt(preview.lossMg, 1)} mg`}</b><small>Coupon weight loss</small></p><p><b>{preview.lossRate === null ? "—" : `${fmt(preview.lossRate, 2)} mg/day`}</b><small>Coupon loss rate</small></p></div></div>}
+            {form.workflow === "Corrosion Coupon Reading" && <div className="form-preview"><span>Calculated on save</span><div><p><b>{preview.lossMg === null ? "—" : fmt(preview.lossMg, 1) + " mg"}</b><small>Coupon weight loss</small></p><p><b>{preview.lossRate === null ? "—" : fmt(preview.lossRate, 2) + " mg/day"}</b><small>Coupon loss rate</small></p></div></div>}
           </div>
           {monitoringError && <div className="sync-error" role="alert"><Info size={14} /> {monitoringError}</div>}
           {!assets.length && <div className="sync-error" role="alert"><Info size={14} /> The Neon asset register is empty or unavailable.</div>}
