@@ -94,14 +94,15 @@ export default function MonitoringView({ assets, department, notify, canWrite = 
 
   const scoped = useMemo(() => records.filter(r => department === "All departments" || getAsset(assets, r.assetId)?.department === department), [records, department, assets]);
   const assetIds = useMemo(() => [...new Set(scoped.map(r => r.assetId))].sort(), [scoped]);
+  const couponRecords = scoped.filter(r => r.workflow === "Corrosion Coupon Reading");
   // Until the user picks one, show the asset whose latest coupon loss rate is highest.
   const defaultAsset = useMemo(() => {
-    const latest = new Map<string, (typeof scoped)[number]>();
-    for (const r of scoped) { const p = latest.get(r.assetId); if (!p || r.date > p.date) latest.set(r.assetId, r); }
+    const latest = new Map<string, (typeof couponRecords)[number]>();
+    for (const r of couponRecords) { const p = latest.get(r.assetId); if (!p || r.date > p.date) latest.set(r.assetId, r); }
     let best = "", bestRate = -Infinity;
     for (const r of latest.values()) { const v = lossRateMgPerDay(r); if (v > bestRate) { bestRate = v; best = r.assetId; } }
     return best;
-  }, [scoped]);
+  }, [couponRecords]);
   const selected = assetIds.includes(assetPick) ? assetPick : defaultAsset || assetIds[0] || "";
   const selectedAsset = getAsset(assets, selected);
   const meta = SERIES.find(s => s.key === seriesKey)!;
@@ -292,9 +293,9 @@ export default function MonitoringView({ assets, department, notify, canWrite = 
                   <td className="date-cell">{formatDate(r.date)}</td>
                   <td><div className="asset-name">{a?.name}</div><div className="asset-id">{r.assetId}</div></td>
                   <td><span className="discipline-tag">{r.workflow}</span></td><td>{r.couponId || "—"}</td>
-                  <td className="numeric">{r.couponInitialG ? fmt(r.couponInitialG, 3) : "—"}</td><td className="numeric">{r.couponFinalG ? fmt(r.couponFinalG, 3) : "—"}</td><td className="numeric">{r.exposureDays > 1 ? r.exposureDays : "—"}</td>
+                  <td className="numeric">{r.couponInitialG === null ? "—" : fmt(r.couponInitialG, 3)}</td><td className="numeric">{r.couponFinalG === null ? "—" : fmt(r.couponFinalG, 3)}</td><td className="numeric">{r.exposureDays === null ? "—" : r.exposureDays}</td>
                   <td className="numeric">{r.workflow === "Corrosion Coupon Reading" ? fmt(weightLossMg(r), 1) : "—"}</td><td className="numeric strong-cell">{r.workflow === "Corrosion Coupon Reading" ? fmt(lossRateMgPerDay(r), 2) : "—"}</td>
-                  <td>{r.inhibitor || "—"}</td><td className="numeric">{r.workflow === "Corrosion Inhibitor Injection" ? fmt(r.injectedL, 1) : "—"}</td><td className="numeric">{r.workflow === "Corrosion Inhibitor Injection" ? fmt(r.injectionRateLpd, 1) : "—"}</td>
+                  <td>{r.inhibitor || "—"}</td><td className="numeric">{r.workflow === "Corrosion Inhibitor Injection" && r.injectedL !== null ? fmt(r.injectedL, 1) : "—"}</td><td className="numeric">{r.workflow === "Corrosion Inhibitor Injection" && r.injectionRateLpd !== null ? fmt(r.injectionRateLpd, 1) : "—"}</td>
                   <td>{r.samplingPoint || "—"}</td><td className="numeric">{r.ph === null || r.ph === undefined ? "—" : fmt(r.ph, 2)}</td>
                   <td className="numeric">{r.chlorideMgL == null ? "—" : fmt(r.chlorideMgL, 2)}</td><td className="numeric">{r.dissolvedIronMgL == null ? "—" : fmt(r.dissolvedIronMgL, 2)}</td>
                   <td>{r.scope || "—"}</td><td>{r.referenceElectrode || "—"}</td><td className="numeric">{r.potentialMv == null ? "—" : fmt(r.potentialMv, 1)}</td>
