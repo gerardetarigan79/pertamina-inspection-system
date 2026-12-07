@@ -37,7 +37,7 @@ export function mergeProduction(existing: ProductionRecord[], raw: RawProduction
     if (!getAsset(assets, r.asset_tag)) { unlinked.add(r.asset_tag); continue; }
     const record: ProductionRecord = {
       assetId: r.asset_tag, date: r.reading_date, pressure: r.pressure_bar, temperature: r.temperature_c,
-      gas: r.gas_mmscfd, water: r.water_bwpd, oil: r.oil_bopd, source: "Direct Viewer",
+      gas: r.gas_mmscfd, water: r.water_bwpd, oil: r.oil_bopd, co2Content: null, source: "Direct Viewer",
     };
     incoming.push({ key: productionKey(record), record });
   }
