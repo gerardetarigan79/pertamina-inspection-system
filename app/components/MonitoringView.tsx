@@ -107,17 +107,27 @@ export default function MonitoringView({ assets, department, notify, canWrite = 
   const meta = SERIES.find(s => s.key === seriesKey)!;
 
   const assetRecords = useMemo(() => scoped.filter(r => r.assetId === selected && r.workflow === "Corrosion Coupon Reading").sort((a, b) => a.date.localeCompare(b.date)), [scoped, selected]);
-  const points = useMemo(
-    () => assetRecords.map(r => ({ date: r.date, value: seriesKey === "loss" ? lossRateMgPerDay(r) : seriesKey === "rate" ? r.injectionRateLpd : seriesKey === "volume" ? r.injectedL : (r.potentialMv ?? 0) })),
-    [assetRecords, seriesKey],
-  );
+  const injectionRecords = useMemo(() => scoped.filter(r => r.assetId === selected && r.workflow === "Corrosion Inhibitor Injection").sort((a, b) => a.date.localeCompare(b.date)), [scoped, selected]);
+  const potentialRecords = useMemo(() => scoped.filter(r => r.assetId === selected && r.potentialMv !== null && r.potentialMv !== undefined).sort((a, b) => a.date.localeCompare(b.date)), [scoped, selected]);
+  const points = useMemo(() => {
+    if (seriesKey === "potential") return potentialRecords.map(r => ({ date: r.date, value: r.potentialMv! }));
+    if (seriesKey === "rate") return injectionRecords.map(r => ({ date: r.date, value: r.injectionRateLpd }));
+    if (seriesKey === "volume") return injectionRecords.map(r => ({ date: r.date, value: r.injectedL }));
+    return assetRecords.map(r => ({ date: r.date, value: lossRateMgPerDay(r) }));
+  }, [assetRecords, injectionRecords, potentialRecords, seriesKey]);
   const assetStats = useMemo(() => {
-    if (!assetRecords.length) return null;
     const first = assetRecords[0], last = assetRecords[assetRecords.length - 1];
-    const firstLoss = lossRateMgPerDay(first), lastLoss = lossRateMgPerDay(last);
-    const avgRate = assetRecords.reduce((s, r) => s + r.injectionRateLpd, 0) / assetRecords.length;
-    return { lastLoss, change: firstLoss > 0 ? ((lastLoss - firstLoss) / firstLoss) * 100 : null, lastRate: last.injectionRateLpd, avgRate, since: first.date, count: assetRecords.length };
-  }, [assetRecords]);
+    const firstLoss = first ? lossRateMgPerDay(first) : null, lastLoss = last ? lossRateMgPerDay(last) : null;
+    const avgRate = injectionRecords.length ? injectionRecords.reduce((s, r) => s + r.injectionRateLpd, 0) / injectionRecords.length : null;
+    return {
+      lastLoss,
+      change: firstLoss !== null && lastLoss !== null && firstLoss > 0 ? ((lastLoss - firstLoss) / firstLoss) * 100 : null,
+      lastRate: injectionRecords.at(-1)?.injectionRateLpd ?? null,
+      avgRate,
+      since: first?.date ?? null,
+      count: assetRecords.length,
+    };
+  }, [assetRecords, injectionRecords]);
 
   const inspection = useMemo(() => buildAssetConditions(insp.state.records, assets).find(a => a.asset.id === selected), [insp.state.records, selected, assets]);
 
@@ -245,10 +255,10 @@ export default function MonitoringView({ assets, department, notify, canWrite = 
         {assetStats ? (
           <>
             <div className="stat-strip">
-              <div><span>Latest coupon loss rate</span><strong>{fmt(assetStats.lastLoss, 2)} mg/day</strong></div>
-              <div><span>Change since first reading ({formatDate(assetStats.since)})</span><strong className={assetStats.change !== null && assetStats.change > 0 ? "up-bad" : ""}>{assetStats.change === null ? "—" : `${assetStats.change > 0 ? "+" : ""}${fmt(assetStats.change, 0)}%`}</strong></div>
-              <div><span>Latest injection rate</span><strong>{fmt(assetStats.lastRate, 1)} L/day</strong></div>
-              <div><span>Average injection rate ({assetStats.count} readings)</span><strong>{fmt(assetStats.avgRate, 1)} L/day</strong></div>
+              <div><span>Latest coupon loss rate</span><strong>{assetStats.lastLoss === null ? "—" : `${fmt(assetStats.lastLoss, 2)} mg/day`}</strong></div>
+              <div><span>Change since first coupon reading ({assetStats.since ? formatDate(assetStats.since) : "—"})</span><strong className={assetStats.change !== null && assetStats.change > 0 ? "up-bad" : ""}>{assetStats.change === null ? "—" : `${assetStats.change > 0 ? "+" : ""}${fmt(assetStats.change, 0)}%`}</strong></div>
+              <div><span>Latest injection rate</span><strong>{assetStats.lastRate === null ? "—" : `${fmt(assetStats.lastRate, 1)} L/day`}</strong></div>
+              <div><span>Average injection rate</span><strong>{assetStats.avgRate === null ? "—" : `${fmt(assetStats.avgRate, 1)} L/day`}</strong></div>
             </div>
             <LineChart points={points} unit={meta.unit} digits={meta.digits} />
             <div className="rule-note inline">
