@@ -66,9 +66,9 @@ test("monitoring rows are converted to mg and mg/day", () => {
     id: "1", workflow: "Corrosion Coupon Reading", assetId: "PHM-PL-001", date: "2026-11-24", couponId: "C1", couponInitialG: 10, couponFinalG: 9.85, exposureDays: 30,
     inhibitor: "A", injectedL: 15, injectionRateLpd: 0.5, notes: "", source: "Form",
   }] }));
-  const row = rows[rows.findIndex(r => r[0] === "CORROSION MITIGATION AND MONITORING") + 2];
-  assert.equal(row[4], "150.0");
-  assert.equal(row[5], "5.00");
+  const row = rows[rows.findIndex(r => r[0] === "CORROSION MITIGATION AND MONITORING") + 1];
+  assert.equal(row[5], "150.0");
+  assert.equal(row[6], "5.00");
 });
 
 test("production summary averages numbers and picks the latest reading", () => {
