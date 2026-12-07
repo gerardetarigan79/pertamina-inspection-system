@@ -48,13 +48,13 @@ export type MonitoringRecord = {
   workflow: CorrosionWorkflow;
   assetId: string;
   date: string; // YYYY-MM-DD
-  couponId: string;
-  couponInitialG: number;
-  couponFinalG: number;
-  exposureDays: number;
+  couponId: string | null;
+  couponInitialG: number | null;
+  couponFinalG: number | null;
+  exposureDays: number | null;
   inhibitor: string;
-  injectedL: number; // inhibitor volume injected
-  injectionRateLpd: number; // measured injection rate, L/day
+  injectedL: number | null; // inhibitor volume injected
+  injectionRateLpd: number | null; // measured injection rate, L/day
   notes: string;
   source: string;
   samplingPoint?: string | null; ph?: number | null; chlorideMgL?: number | null; dissolvedIronMgL?: number | null;
