@@ -19,6 +19,7 @@ export type ProductionRecord = {
   gas: number; // MMSCFD
   water: number; // BWPD
   oil: number; // BOPD
+  co2Content: number | null; // mol% (nullable when source does not provide it)
   source: string;
 };
 
