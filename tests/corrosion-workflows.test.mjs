@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildRecord, emptyForm, validate } from "../app/lib/monitoring.ts";
+import { normalizeMonitoring, normalizeProduction } from "../app/lib/normalize.ts";
 
 const pipeline = { id: "PL-001", name: "Pipeline 1", area: "A", department: "Pipeline", type: "Pipeline" };
 const surface = { id: "SF-001", name: "Plant 1", area: "A", department: "Surface Facility", type: "Surface Facility" };
@@ -40,4 +41,23 @@ test("validates transformer rectifier scope and readings", () => {
   assert.equal(errors.outputVoltage, undefined);
   assert.equal(errors.outputCurrent, undefined);
   assert.equal(errors.assetId, undefined);
+});
+
+test("normalizes missing CO2 as NULL and numeric CO2 as a number", () => {
+  const base = { assetId: "A", date: "2026-12-01", pressure: "1", temperature: "2", gas: "3", water: "4", oil: "5", source: "test" };
+  assert.equal(normalizeProduction(base).co2Content, null);
+  assert.equal(normalizeProduction({ ...base, co2Content: "1.25" }).co2Content, 1.25);
+});
+
+test("normalizes nullable measurements and workflow type", () => {
+  const record = normalizeMonitoring({
+    id: "1", workflow: "Water sampling", assetId: "SF-001", date: "2026-12-01", couponId: null,
+    couponInitialG: null, couponFinalG: null, exposureDays: null, inhibitor: "", injectedL: null,
+    injectionRateLpd: null, notes: "", source: "Form", ph: "7.2", chlorideMgL: null,
+    dissolvedIronMgL: "0.4", potentialMv: null,
+  });
+  assert.equal(record.workflow, "Water sampling");
+  assert.equal(record.ph, 7.2);
+  assert.equal(record.chlorideMgL, null);
+  assert.equal(record.dissolvedIronMgL, 0.4);
 });
