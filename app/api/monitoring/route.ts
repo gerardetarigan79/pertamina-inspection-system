@@ -83,7 +83,8 @@ export async function POST(request: NextRequest) {
     if (!validDate) return NextResponse.json({ success: false, message: "Enter a valid reading date (YYYY-MM-DD)." }, { status: 400 });
     if (date > todayInJakarta()) return NextResponse.json({ success: false, message: "Reading date cannot be in the future." }, { status: 400 });
     if (needsCoupon && (couponId.length < 1 || couponId.length > 30)) return NextResponse.json({ success: false, message: "Coupon ID must contain 1–30 characters." }, { status: 400 });
-    if (inhibitor.length > 60 || notes.length > 200) return NextResponse.json({ success: false, message: "Inhibitor name or notes exceed the allowed length." }, { status: 400 });
+    if (needsInjection && inhibitor.length > 60) return NextResponse.json({ success: false, message: "Inhibitor name is too long." }, { status: 400 });
+    if (notes.length > 200) return NextResponse.json({ success: false, message: "Notes exceed the allowed length." }, { status: 400 });
     if (![initial, retrieved, days, injected, rate].every(Number.isFinite)) return NextResponse.json({ success: false, message: "Numeric fields must contain valid numbers." }, { status: 400 });
     if (needsCoupon && (initial <= 0 || retrieved < 0 || retrieved > initial || !Number.isInteger(days) || days < 1 || days > 365)) return NextResponse.json({ success: false, message: "Coupon weights and exposure duration are invalid." }, { status: 400 });
     if (needsInjection && (injected < 0 || rate < 0 || injected > 10000000 || rate > 10000000)) return NextResponse.json({ success: false, message: "Injection volume and rate must be non-negative and within range." }, { status: 400 });
