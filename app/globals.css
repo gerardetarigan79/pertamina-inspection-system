@@ -249,3 +249,23 @@ a.button{text-decoration:none}
 div.demo-note,p.demo-note{font-size:10px;line-height:1.6;color:#8d9aaa}
 .report-page .metric-label{font-size:10px;color:#718095}
 .assessment-filters .field>span{font-size:9px;font-weight:700;letter-spacing:.04em;color:#6b7c90}
+
+
+/* Keep the sidebar footer visible on shorter browser viewports.
+   The navigation list becomes the scrollable region instead of pushing
+   the database status, settings, support, and account controls below view. */
+.sidebar{
+  height:100vh;
+  height:100dvh;
+  overflow:hidden;
+}
+.nav-scroll{
+  min-height:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:#49627b transparent;
+}
+.sidebar-bottom{
+  flex:0 0 auto;
+}
