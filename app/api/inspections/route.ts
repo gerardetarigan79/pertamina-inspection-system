@@ -12,6 +12,7 @@ export async function GET(request: NextRequest) {
     const department = request.nextUrl.searchParams.get("department");
     const rows = await sql`
       SELECT i.asset_id AS "assetId",
+             i.inspection_category AS category,
              to_char(i.inspection_date, 'YYYY-MM-DD') AS date,
              i.tml_id AS tml, i.method, i.nominal_wt_mm AS "nominalMm",
              i.measured_wt_mm AS "measuredMm", i.corrosion_type AS "corrosionType",
@@ -21,7 +22,25 @@ export async function GET(request: NextRequest) {
       FROM inspection_records i
       JOIN assets a ON a.asset_id = i.asset_id
       WHERE (${department}::text IS NULL OR a.department = ${department})
-      ORDER BY i.inspection_date DESC, i.asset_id, i.tml_id
+      UNION ALL
+      SELECT p.asset_id AS "assetId",
+             'thickness'::text AS category,
+             to_char(p.inspection_date, 'YYYY-MM-DD') AS date,
+             p.method || ' (pipeline import)' AS tml,
+             p.method,
+             a.nominal_thickness AS "nominalMm",
+             p.measured_thickness_mm AS "measuredMm",
+             '—'::text AS "corrosionType",
+             NULL::numeric AS "depthMm",
+             NULL::numeric AS "lengthMm",
+             NULL::numeric AS "widthMm",
+             ''::text AS notification,
+             p.inspector AS team,
+             p.source_system AS source
+      FROM pipeline_inspections p
+      JOIN assets a ON a.asset_id = p.asset_id
+      WHERE (${department}::text IS NULL OR a.department = ${department})
+      ORDER BY date DESC, "assetId", tml
     `;
     return NextResponse.json({ success: true, count: rows.length, records: rows });
   } catch (error) {

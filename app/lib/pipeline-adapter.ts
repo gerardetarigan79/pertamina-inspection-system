@@ -43,6 +43,7 @@ export function pipelineToInspections(rows: readonly PipelineRow[], assets: read
     if (nominal === null || nominal === undefined || !Number.isFinite(nominal) || nominal <= 0) { skippedNoNominal++; continue; }
     records.push({
       assetId: row.assetId,
+      category: "thickness",
       date: row.date,
       tml: `${row.method || "Imported"} (import)`,
       method: row.method || "Imported",
