@@ -2,7 +2,7 @@ BEGIN;
 
 -- Give each field/area its own Lapangan A, B, ... sequence.
 WITH area_labels AS (
-  SELECT area, 'Lapangan ' || chr(64 + row_number() OVER (ORDER BY area)) AS label
+  SELECT area, 'Lapangan ' || chr((64 + row_number() OVER (ORDER BY area))::integer) AS label
   FROM (SELECT DISTINCT area FROM assets WHERE area IS NOT NULL AND btrim(area) <> '') areas
 )
 UPDATE assets a
@@ -12,7 +12,7 @@ WHERE a.area = l.area;
 
 -- Pipeline assets have their own Pipeline A, B, ... sequence.
 WITH labels AS (
-  SELECT asset_uid, 'Pipeline ' || chr(64 + row_number() OVER (ORDER BY asset_id)) AS label
+  SELECT asset_uid, 'Pipeline ' || chr((64 + row_number() OVER (ORDER BY asset_id))::integer) AS label
   FROM assets
   WHERE department = 'Pipeline'
 )
@@ -23,7 +23,7 @@ WHERE a.asset_uid = l.asset_uid;
 
 -- All non-pipeline assets share a separate Asset A, B, ... sequence.
 WITH labels AS (
-  SELECT asset_uid, 'Asset ' || chr(64 + row_number() OVER (ORDER BY asset_id)) AS label
+  SELECT asset_uid, 'Asset ' || chr((64 + row_number() OVER (ORDER BY asset_id))::integer) AS label
   FROM assets
   WHERE department <> 'Pipeline'
 )
