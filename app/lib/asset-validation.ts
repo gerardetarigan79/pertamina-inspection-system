@@ -59,10 +59,10 @@ export function parseAssetInput(value: unknown): AssetInput | null {
   const area = body.area.trim();
 
   if (!assetId || assetId.length > 100 || /[\u0000-\u001f\u007f]/.test(assetId)) return null;
-  if (assetName.length < 2 || assetName.length > 200) return null;
-  if (assetType.length < 2 || assetType.length > 100) return null;
-  if (area.length < 1 || area.length > 120) return null;
   if (!(DEPARTMENTS as readonly string[]).includes(body.department)) return null;
+  if (body.department === "Pipeline" ? !/^Pipeline [A-Z]+$/.test(assetName) : !/^Asset [A-Z]+$/.test(assetName)) return null;
+  if (!/^Lapangan [A-Z]+$/.test(area)) return null;
+  if (assetType.length < 2 || assetType.length > 100) return null;
 
   const materialType = optionalText(body.materialType, 100);
   const condition = optionalText(body.condition, 50);
