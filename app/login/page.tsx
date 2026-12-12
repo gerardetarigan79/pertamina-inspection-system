@@ -24,7 +24,7 @@ export default function LoginPage() {
   }
 
   return <main className="auth-screen"><section className="auth-card">
-    <div className="auth-brand"><span className="auth-brand-mark">PHM</span><div><strong>PHM / INTELLIGENCE</strong><small>ASSET INTEGRITY PLATFORM</small></div></div>
+    <div className="auth-brand"><span className="auth-brand-mark">M</span><div><strong>Perusahaan Migas BUMN di Kalimantan Timur</strong><small>WORKSPACE INSPEKSI & INTEGRITAS ASET</small></div></div>
     <div className="auth-heading"><span className="auth-eyebrow">SECURE WORKSPACE</span><h1>Welcome back</h1><p>Sign in to access the inspection workspace.</p></div>
     <form className="auth-form" onSubmit={submit}>
       <label htmlFor="login-email">Email address</label><input id="login-email" type="email" required maxLength={254} autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@company.com"/>
