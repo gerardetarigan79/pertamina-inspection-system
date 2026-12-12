@@ -24,7 +24,7 @@ export default function ChangePasswordPage() {
     finally { setLoading(false); }
   }
   return <main className="auth-screen"><section className="auth-card">
-    <div className="auth-brand"><span className="auth-brand-mark">PHM</span><div><strong>PHM / INTELLIGENCE</strong><small>ASSET INTEGRITY PLATFORM</small></div></div>
+    <div className="auth-brand"><span className="auth-brand-mark">M</span><div><strong>Perusahaan Migas BUMN di Kalimantan Timur</strong><small>WORKSPACE INSPEKSI & INTEGRITAS ASET</small></div></div>
     <div className="auth-heading"><span className="auth-eyebrow">ACCOUNT SECURITY</span><h1>Create a new password</h1><p>Replace your temporary password before continuing.</p></div>
     <form className="auth-form" onSubmit={submit}>
       <label htmlFor="current-password">Current / temporary password</label><input id="current-password" type="password" required maxLength={72} autoComplete="current-password" value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)}/>
