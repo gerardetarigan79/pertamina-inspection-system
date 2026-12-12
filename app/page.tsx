@@ -137,10 +137,10 @@ const [assetsError, setAssetsError] = useState("");
       <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`}>
         <div className="brand">
           <div className="brand-mark"><Activity size={19} strokeWidth={2.5}/></div>
-          <div><div className="brand-name">PHM<span> / INTELLIGENCE</span></div><div className="brand-sub">ASSET INTEGRITY PLATFORM</div></div>
+          <div><div className="brand-name">Perusahaan Migas BUMN di Kalimantan Timur</div><div className="brand-sub">WORKSPACE INSPEKSI & INTEGRITAS ASET</div></div>
           <button className="icon-button mobile-close" onClick={() => setSidebarOpen(false)} aria-label="Close menu"><X size={18}/></button>
         </div>
-        <div className="workspace-switch"><div className="workspace-avatar">P</div><div className="workspace-copy"><strong>Pertamina Hulu Mahakam</strong><span>Inspection workspace</span></div><ChevronDown size={15}/></div>
+        <div className="workspace-switch"><div className="workspace-avatar">M</div><div className="workspace-copy"><strong>Perusahaan Migas BUMN di Kalimantan Timur</strong><span>Workspace inspeksi</span></div><ChevronDown size={15}/></div>
         <div className="nav-scroll">
           {currentUser ? visibleNavGroups.map(group => <div className="nav-group" key={group.label}><div className="nav-label">{group.label}</div>{group.items.map(item => <button key={item.name} className={`nav-item ${activePage === item.name ? "active" : ""}`} onClick={() => { if (!canAccessPage(currentUser.role, item.name)) return; setActive(item.name); setSidebarOpen(false); }}><item.icon size={17}/><span>{item.name}</span>{item.name === "Data integration" && <span className="nav-dot"/>}</button>)}</div>) : <div className="nav-label">Loading access permissions…</div>}
           {currentUser && hasPermission(currentUser.role, "manage_users") && <button className="nav-item" onClick={() => router.push("/admin/users")}><ShieldCheck size={17}/><span>User management</span></button>}
@@ -184,7 +184,7 @@ const [assetsError, setAssetsError] = useState("");
           : activePage === "Alerts" ? <AlertsView assets={registeredAssets} assetsLoading={assetsLoading} assetsError={assetsError} department={department} canReview={!!currentUser && canPerformAction(currentUser.role, "review_alert")} notify={notify} onOpenAsset={openAsset} onOpenWorkPrograms={() => openPage("Work programs")}/>
           : activePage === "Asset detail" ? <AssetDetailView assets={registeredAssets} assetsLoading={assetsLoading} assetsError={assetsError} assetId={selectedAssetId} onSelectAsset={setSelectedAssetId} notify={notify} onOpenAlerts={() => openPage("Alerts")} onOpenWorkPrograms={() => openPage("Work programs")}/>
           : <section className="panel placeholder-panel"><div className="placeholder-icon"><Command size={25}/></div><div className="panel-kicker">{activePage.toUpperCase()}</div><h2>{activePage} workspace</h2><p>This section is not connected to an active backend workflow yet. No sample records are generated for this view.</p><button className="button button-primary" onClick={() => setActive("Dashboard")}>Back to dashboard</button></section>}
-          <footer className="footer"><span>PHM INTELLIGENCE <span className="footer-sep">/</span> INTERNAL WORKSPACE</span><span>Database-backed workspace · Neon records</span><span>v0.1.0</span></footer>
+          <footer className="footer"><span>PERUSAHAAN MIGAS BUMN DI KALIMANTAN TIMUR <span className="footer-sep">/</span> INTERNAL WORKSPACE</span><span>Database-backed workspace · Neon records</span><span>v0.1.0</span></footer>
         </div>
       </section>
       {notice && <div className="toast"><CheckCircle2 size={17}/>{notice}</div>}
