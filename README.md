@@ -1,6 +1,6 @@
-# PHM Intelligence — Asset Integrity Workspace
+## Perusahaan Migas BUMN di Kalimantan Timur — Workspace Inspeksi & Integritas Aset
 
-A Next.js App Router application for the Pertamina Hulu Mahakam asset-integrity workspace.
+A Next.js App Router application for an anonymized oil-and-gas state-owned enterprise in East Kalimantan.
 
 ## Stack
 
