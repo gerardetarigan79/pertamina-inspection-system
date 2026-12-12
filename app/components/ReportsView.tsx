@@ -155,7 +155,7 @@ export default function ReportsView({ assets, assetsLoading, assetsError, depart
 
       <section className="panel report-sheet">
         <div className="report-title">
-          <div><div className="panel-kicker">PERTAMINA HULU MAHAKAM · ASSET INTEGRITY REPORT</div><h2>Report preview</h2></div>
+          <div><div className="panel-kicker">PERUSAHAAN MIGAS BUMN DI KALIMANTAN TIMUR · LAPORAN INTEGRITAS ASET</div><h2>Report preview</h2></div>
           <dl className="report-scope">
             <div><dt>Generated</dt><dd>{formatDateTime(new Date().toISOString())}</dd></div>
             {scopeLines.map(line => { const [k, ...rest] = line.split(": "); return <div key={k}><dt>{k}</dt><dd>{rest.join(": ")}</dd></div>; })}
