@@ -288,10 +288,10 @@ export default function AssetManagement({
             <form onSubmit={submit}>
               <div className="asset-form-grid">
                 <label>Asset ID *<input required maxLength={100} value={draft.assetId} onChange={e=>set("assetId",e.target.value)} placeholder="e.g. PL-001"/></label>
-                <label>Equipment name *<input required minLength={2} maxLength={200} value={draft.assetName} onChange={e=>set("assetName",e.target.value)} placeholder="e.g. Condensate Pump P-101" /></label>
+                <label>{draft.department === "Pipeline" ? "Pipeline label *" : "Asset label *"}<input required pattern={draft.department === "Pipeline" ? "Pipeline [A-Z]+" : "Asset [A-Z]+"} title={draft.department === "Pipeline" ? "Use a generic label such as Pipeline A." : "Use a generic label such as Asset A."} value={draft.assetName} onChange={e=>set("assetName",e.target.value)} placeholder={draft.department === "Pipeline" ? "e.g. Pipeline A" : "e.g. Asset A"} /></label>
                 <label>Equipment type *<input required minLength={2} maxLength={100} value={draft.assetType} onChange={e=>set("assetType",e.target.value)} placeholder="e.g. Pump, vessel, tank, pipeline"/></label>
-                <label>Area *<input required maxLength={120} value={draft.area} onChange={e=>set("area",e.target.value)} /></label>
-                <label>Category *<select required value={draft.department} onChange={e=>set("department",e.target.value as AssetDraft["department"])}><option value="Pipeline">Pipeline</option><option value="Surface Facility">Surface Facility</option></select></label>
+                <label>Field label *<input required pattern="Lapangan [A-Z]+" title="Use a generic label such as Lapangan A." value={draft.area} onChange={e=>set("area",e.target.value)} placeholder="e.g. Lapangan A" /></label>
+                <label>Category *<select required value={draft.department} onChange={e=>{const department=e.target.value as AssetDraft["department"];setDraft(current=>({...current,department,assetName:department==="Pipeline"?"Pipeline A":"Asset A"}));}}><option value="Pipeline">Pipeline</option><option value="Surface Facility">Surface Facility</option></select></label>
                 <label>Material type<input maxLength={100} value={draft.materialType} onChange={e=>set("materialType",e.target.value)} placeholder="Optional"/></label>
                 <label>Nominal thickness (mm)<input type="number" min="0" step="any" value={draft.nominalThickness} onChange={e=>set("nominalThickness",e.target.value)} /></label>
                 <label>Latest thickness (mm)<input type="number" min="0" step="any" value={draft.latestThickness} onChange={e=>set("latestThickness",e.target.value)} /></label>
