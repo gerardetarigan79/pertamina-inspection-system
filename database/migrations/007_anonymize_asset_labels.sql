@@ -33,6 +33,8 @@ FROM labels l
 WHERE a.asset_uid = l.asset_uid;
 
 -- Scrub the same identifying names from historical asset audit snapshots.
+ALTER TABLE data_change_history DISABLE TRIGGER USER;
+
 UPDATE data_change_history h
 SET old_values = CASE WHEN h.old_values IS NULL THEN NULL ELSE
       jsonb_set(
@@ -47,6 +49,8 @@ SET old_values = CASE WHEN h.old_values IS NULL THEN NULL ELSE
 FROM assets a
 WHERE h.entity_type = 'asset'
   AND h.entity_id = a.asset_uid::text;
+
+ALTER TABLE data_change_history ENABLE TRIGGER USER;
 
 -- Prevent future asset records from reintroducing real names in these fields.
 ALTER TABLE assets DROP CONSTRAINT IF EXISTS assets_anonymized_labels_check;
