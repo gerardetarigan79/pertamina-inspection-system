@@ -163,7 +163,7 @@ const lifeCell = (years: number | null) =>
 export function buildAssessmentRows(input: AssessmentReportInput): unknown[][] {
   const { summary: s } = input;
   return [
-    ["PERTAMINA ASSET ASSESSMENT REPORT"],
+    ["LAPORAN PENILAIAN ASET"],
     ["Generated at", input.generatedAt],
     ...input.scope.map(line => ["Filter", line]),
     ...input.assumptions.map(line => ["Assumption", line]),
@@ -206,5 +206,5 @@ export function buildAssessmentCsv(input: AssessmentReportInput): string {
 
 export function assessmentFilename(now: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `pertamina-assessment-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}.csv`;
+  return `penilaian-aset-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}.csv`;
 }
