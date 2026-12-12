@@ -95,7 +95,7 @@ export function buildReportRows(input: ReportInput): unknown[][] {
     return linked.length ? `${base} | Work programs: ${summarizePrograms(linked)}` : base;
   };
   const rows: unknown[][] = [
-    ["PERTAMINA ASSET INTEGRITY REPORT"],
+    ["LAPORAN INTEGRITAS ASET"],
     ["Generated at", input.generatedAt],
     ["Screening rule", input.rule],
     ...input.scope.map(line => ["Filter", line]),
@@ -144,7 +144,7 @@ export function buildReportCsv(input: ReportInput): string {
 
 export function reportFilename(now: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `pertamina-asset-report-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}.csv`;
+  return `laporan-integritas-aset-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}.csv`;
 }
 
 /* ------------------------------ Assessment report ------------------------------ */
