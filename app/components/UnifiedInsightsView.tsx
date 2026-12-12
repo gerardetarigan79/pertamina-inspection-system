@@ -197,7 +197,7 @@ export default function UnifiedInsightsView({ department, notify, canExport = fa
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = "pertamina-asset-evaluation.csv";
+    link.download = "evaluasi-aset.csv";
     link.click();
     URL.revokeObjectURL(url);
     notify("CSV evaluation exported.");
