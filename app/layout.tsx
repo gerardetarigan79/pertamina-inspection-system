@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "PHM | Integrated Asset Intelligence",
-  description: "Integrated inspection, corrosion and production data workspace for Pertamina Hulu Mahakam.",
+  title: "Workspace Inspeksi & Integritas Aset",
+  description: "Workspace inspeksi, korosi, dan data produksi untuk perusahaan migas BUMN di Kalimantan Timur.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
