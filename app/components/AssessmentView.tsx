@@ -140,7 +140,7 @@ export default function AssessmentView({ assets, assetsLoading, assetsError, dep
 
       <section className="panel report-sheet">
         <div className="report-title">
-          <div><div className="panel-kicker">PERTAMINA HULU MAHAKAM · ASSET ASSESSMENT REPORT</div><h2>Assessment results</h2></div>
+          <div><div className="panel-kicker">PERUSAHAAN MIGAS BUMN DI KALIMANTAN TIMUR · LAPORAN PENILAIAN ASET</div><h2>Assessment results</h2></div>
           <dl className="report-scope">
             <div><dt>Generated</dt><dd>{formatDateTime(new Date().toISOString())}</dd></div>
             {scopeLines.map(line => { const [k, ...rest] = line.split(": "); return <div key={k}><dt>{k}</dt><dd>{rest.join(": ")}</dd></div>; })}
